@@ -34,6 +34,8 @@ The server mostly manages incoming and outgoing data. It works as a mediator bet
 
 ### The Simulation
 
+<img width="2559" height="1439" alt="simulation" src="https://github.com/user-attachments/assets/32b0f5ad-87c6-472f-9636-e29abaac6167" />
+
 The Endian simulation manages all physics and movement in the game. The simulation calculates what is happening in the game and handles all physics resolutions. The updated data is then sent by the server component to every client connected to it.
 
 ### How to Run the server
