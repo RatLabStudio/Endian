@@ -243,24 +243,7 @@ function spawnBasicObjects() {
     box.object.addToGame(game);
   }
 
-  let con1 = new Construct(
-    "conTest",
-    [
-      {
-        shape: [60, 5, 60],
-        position: new THREE.Vector3(0, 0, 0),
-        quaternion: new CANNON.Quaternion(0, 0, 0, 0)
-      },
-      {
-        shape: [60, 30, 3],
-        position: new THREE.Vector3(0, 17.5, -28.5),
-        quaternion: new CANNON.Quaternion(0, 0, 0, 0)
-      }
-    ],
-    new THREE.Vector3(-60, -5, 0),
-    new THREE.Quaternion(0, 0, 0, 1),
-    game,
-  );
+  let con1 = new Construct("conTest", new THREE.Vector3(-60, -5, 0), new THREE.Quaternion(0, 0, 0, 1), game);
 
   constructs["con1"] = con1;
 }

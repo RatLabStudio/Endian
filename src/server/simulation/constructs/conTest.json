@@ -1,0 +1,42 @@
+{
+  "id": "conTest",
+  "instructions": {
+    "0": {
+      "shape": [60, 5, 60],
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    "1": {
+      "shape": [60, 30, 3],
+      "position": {
+        "x": 0,
+        "y": 17.5,
+        "z": -28.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    }
+  },
+  "model": "conTest.gltf",
+  "position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "rotation": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  }
+}

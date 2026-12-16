@@ -3,6 +3,7 @@ import * as CANNON from "cannon-es";
 
 import { GameObject } from "./GameObject.js";
 
+import { readFile } from "node:fs/promises";
 class objectSet {
   constructor(objs) {
     this.objs = objs;
@@ -16,10 +17,14 @@ class objectSet {
 }
 
 export class Construct {
-  constructor(id, objInstructions, position, quaternion, game) {
+  constructor(id, position, quaternion, game) {
     this.id = id;
     this.objs = [];
-    this.objInstructions = objInstructions;
+    this.objInstructions = {};
+    this.position = position;
+    this.simpleObjs = [];
+    //this.quaternion = quaternion;
+    this.game = game;
     /* Objs Layout:
     [
         {
@@ -30,9 +35,17 @@ export class Construct {
     ]
     */
 
+    this.buildFromInstructions();
+  }
+
+  async buildFromInstructions() {
+    const fileContent = await readFile(`simulation/constructs/${this.id}.json`, "utf8");
+    const data = JSON.parse(fileContent);
+    let instKeys = Object.keys(data.instructions);
+
     // Create GameObjects from instructions
-    for (let i = 0; i < objInstructions.length; i++) {
-      let inst = objInstructions[i];
+    for (let i = 0; i < instKeys.length; i++) {
+      let inst = data.instructions[i];
       this.objs[i] = new GameObject(
         new THREE.BoxGeometry(inst.shape[0], inst.shape[1], inst.shape[2]),
         new THREE.MeshLambertMaterial({ color: 0x00cccc }),
@@ -46,10 +59,6 @@ export class Construct {
     }
 
     this.object = new objectSet(this.objs);
-    this.position = position;
-    this.simpleObjs = [];
-    //this.quaternion = quaternion;
-    this.game = game;
 
     for (let i = 0; i < this.objs.length; i++) {
       this.objs[i].position.x += this.position.x;
