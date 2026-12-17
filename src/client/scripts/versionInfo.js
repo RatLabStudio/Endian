@@ -3,11 +3,11 @@
 
 export let info = {
   name: "Endian",
-  version: "Alpha 5.3.0",
+  version: "Alpha 5.3.1",
   host: "Rat Lab Studio",
   date: {
-    day: 21,
-    month: 8,
+    day: 17,
+    month: 12,
     year: 2026,
   },
 };

@@ -17,13 +17,14 @@ const queryString = window.location.search;
 const urlParams = new URLSearchParams(queryString);
 let newIp = urlParams.get("ip");
 
+State.setState("connecting_to_server");
+
 if (newIp) ip = newIp; // Public Server
 let socket = io(`http://${ip}:3000`);
 
 let loadedConstructs = false;
 
 // Make sure the client waits for player initialization to connect
-State.setState("connecting_to_server");
 socket.disconnect();
 setTimeout(() => {
   socket.connect();
@@ -54,6 +55,7 @@ socket.on("connect", () => {
   console.log(`Connected with ID: ${socket.id}`);
   localPlayer.networkId = socket.id;
   connected = true;
+  State.setState("loading_simulation");
   socket.emit("requestAllConstructs");
 });
 

@@ -37,7 +37,7 @@ import * as Physics from "./physics.js";
 import { GameObject } from "./classes/GameObject.js";
 import * as UI from "./ui.js";
 
-State.setState("loading");
+State.setState("connecting_to_server");
 
 Settings.loadAllSettings();
 
@@ -185,7 +185,6 @@ applySettings();
 
 /////////////// Game Loop ///////////////
 
-State.setState("loading_simulation");
 let fps = 0;
 let previousTime = performance.now();
 function animate() {

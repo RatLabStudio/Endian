@@ -8,7 +8,6 @@
 
 import * as THREE from "three";
 import * as CSS3DRenderer from "three/examples/jsm/renderers/CSS3DRenderer.js";
-import * as CANNON from "cannon-es";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 import * as Lighting from "./Lighting.js";

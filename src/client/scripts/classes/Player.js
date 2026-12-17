@@ -229,6 +229,7 @@ export class Player {
       this.maxSpeed = 8;
     }
 
+    // OptiFine Zoom Implementation
     if (this.keys[this.controlKeys.zoom]) {
       this.currentFov = this.zoomFov.valueOf();
       this.controls.pointerSpeed = 0.25;
