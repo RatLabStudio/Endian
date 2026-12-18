@@ -69,6 +69,7 @@ export class Construct {
         position: this.objs[i].position,
         quaternion: this.objs[i].quaternion,
         scale: this.objs[i].body.shapes[0].halfExtents,
+        texture: data.instructions[i].texture
       };
       this.objs[i].addToGame(this.game);
     }

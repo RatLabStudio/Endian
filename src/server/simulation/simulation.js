@@ -223,7 +223,7 @@ function spawnBasicObjects() {
   floor.object.addToGame(game);
 
   createNewCpu(0, new THREE.Vector3(-4, -1, -20), (id) => {
-    Server.cpus[id].gpu.displayImage("https://ratlabstudio.com/wp-content/uploads/2025/03/ratlabsite.png");
+    Server.cpus[id].gpu.displayImage("https://raw.githubusercontent.com/RatLabStudio/Frontend/refs/heads/main/assets/media/ratlab80.png");
   });
   /*createNewCpu(1, new THREE.Vector3(0, -1, -20), (id) => {
     Server.cpus[id].glitching = true;

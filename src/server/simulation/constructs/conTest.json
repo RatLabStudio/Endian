@@ -2,30 +2,438 @@
   "id": "conTest",
   "instructions": {
     "0": {
-      "shape": [60, 5, 60],
-      "position": {
-        "x": 0,
-        "y": 0,
-        "z": 0
-      },
-      "rotation": {
-        "x": 0,
-        "y": 0,
-        "z": 0
-      }
+      "comment": "Main Lower Floor Base",
+      "shape": [26, 1, 50],
+      "position": { "x": 0, "y": 0.5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
     },
     "1": {
-      "shape": [60, 30, 3],
-      "position": {
-        "x": 0,
-        "y": 17.5,
-        "z": -28.5
-      },
-      "rotation": {
-        "x": 0,
-        "y": 0,
-        "z": 0
-      }
+      "comment": "Nose Lower Floor Base",
+      "shape": [26, 1, 14],
+      "position": { "x": 0, "y": 0.5, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
+    },
+    "2": {
+      "comment": "Interior Ceiling - Left Flank",
+      "shape": [9.5, 1, 50],
+      "position": { "x": -8.25, "y": 9.5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
+    },
+    "3": {
+      "comment": "Interior Ceiling - Right Flank",
+      "shape": [9.5, 1, 50],
+      "position": { "x": 8.25, "y": 9.5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
+    },
+    "4": {
+      "comment": "Interior Ceiling - Center Front",
+      "shape": [7, 1, 41],
+      "position": { "x": 0, "y": 9.5, "z": 6.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
+    },
+    "5": {
+      "comment": "Interior Ceiling - Center Rear (around hatch)",
+      "shape": [7, 1, 3],
+      "position": { "x": 0, "y": 9.5, "z": -21.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
+    },
+    "6": {
+      "comment": "Nose Interior Ceiling",
+      "shape": [26, 1, 14],
+      "position": { "x": 0, "y": 9.5, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "floor"
+    },
+    "7": {
+      "comment": "Left Inner Wall",
+      "shape": [1, 8, 50],
+      "position": { "x": -13.5, "y": 5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "8": {
+      "comment": "Right Inner Wall",
+      "shape": [1, 8, 50],
+      "position": { "x": 13.5, "y": 5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "9": {
+      "comment": "Rear Inner Wall",
+      "shape": [28, 8, 1],
+      "position": { "x": 0, "y": 5, "z": -23.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "10": {
+      "comment": "Nose Left Inner Wall",
+      "shape": [1, 8, 14],
+      "position": { "x": -13.5, "y": 5, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "11": {
+      "comment": "Nose Right Inner Wall",
+      "shape": [1, 8, 14],
+      "position": { "x": 13.5, "y": 5, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "12": {
+      "comment": "Forward Cockpit Inner Wall - Lower Panel",
+      "shape": [26, 2.5, 1],
+      "position": { "x": 0, "y": 2.25, "z": 41.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "13": {
+      "comment": "Forward Cockpit Inner Wall - Upper Lintel",
+      "shape": [26, 1.5, 1],
+      "position": { "x": 0, "y": 8.25, "z": 41.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "14": {
+      "comment": "Forward Cockpit Inner Wall - Left Corner",
+      "shape": [5, 4, 1],
+      "position": { "x": -10.5, "y": 5.5, "z": 41.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "15": {
+      "comment": "Forward Cockpit Inner Wall - Right Corner",
+      "shape": [5, 4, 1],
+      "position": { "x": 10.5, "y": 5.5, "z": 41.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "16": {
+      "comment": "Forward Cockpit Embedded Windshield",
+      "shape": [16, 4, 1],
+      "position": { "x": 0, "y": 5.5, "z": 41.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "window"
+    },
+    "17": {
+      "comment": "Bridge Partition - Left Wall",
+      "shape": [10.5, 8, 0.5],
+      "position": { "x": -7.75, "y": 5, "z": 26 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "18": {
+      "comment": "Bridge Partition - Right Wall",
+      "shape": [10.5, 8, 0.5],
+      "position": { "x": 7.75, "y": 5, "z": 26 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "19": {
+      "comment": "Bridge Doorway Lintel",
+      "shape": [5, 1.5, 0.5],
+      "position": { "x": 0, "y": 8.25, "z": 26 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "20": {
+      "comment": "Lounge Partition - Left Wall",
+      "shape": [10.5, 8, 0.5],
+      "position": { "x": -7.75, "y": 5, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "21": {
+      "comment": "Lounge Partition - Right Wall",
+      "shape": [10.5, 8, 0.5],
+      "position": { "x": 7.75, "y": 5, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "22": {
+      "comment": "Lounge Doorway Lintel",
+      "shape": [5, 1.5, 0.5],
+      "position": { "x": 0, "y": 8.25, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "23": {
+      "comment": "Left Bedroom Wall - Front Segment",
+      "shape": [0.5, 8, 4],
+      "position": { "x": -4, "y": 5, "z": -2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "24": {
+      "comment": "Left Bedroom Wall - Rear Segment",
+      "shape": [0.5, 8, 5],
+      "position": { "x": -4, "y": 5, "z": -11.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "25": {
+      "comment": "Left Bedroom Door Lintel",
+      "shape": [0.5, 1.5, 5],
+      "position": { "x": -4, "y": 8.25, "z": -6.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "26": {
+      "comment": "Right Bedroom Wall - Front Segment",
+      "shape": [0.5, 8, 4],
+      "position": { "x": 4, "y": 5, "z": -2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "27": {
+      "comment": "Right Bedroom Wall - Rear Segment",
+      "shape": [0.5, 8, 5],
+      "position": { "x": 4, "y": 5, "z": -11.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "28": {
+      "comment": "Right Bedroom Door Lintel",
+      "shape": [0.5, 1.5, 5],
+      "position": { "x": 4, "y": 8.25, "z": -6.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "29": {
+      "comment": "Quarters to Rear Partition - Left Wall",
+      "shape": [10.5, 8, 0.5],
+      "position": { "x": -7.75, "y": 5, "z": -14 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "30": {
+      "comment": "Quarters to Rear Partition - Right Wall",
+      "shape": [10.5, 8, 0.5],
+      "position": { "x": 7.75, "y": 5, "z": -14 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "31": {
+      "comment": "Quarters to Rear Doorway Lintel",
+      "shape": [5, 1.5, 0.5],
+      "position": { "x": 0, "y": 8.25, "z": -14 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "32": {
+      "comment": "Airlock Left Partition - Front",
+      "shape": [0.5, 8, 2.5],
+      "position": { "x": -4, "y": 5, "z": -15.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "33": {
+      "comment": "Airlock Left Partition - Rear",
+      "shape": [0.5, 8, 2.5],
+      "position": { "x": -4, "y": 5, "z": -21.75 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "34": {
+      "comment": "Airlock Left Door Lintel",
+      "shape": [0.5, 1.5, 4],
+      "position": { "x": -4, "y": 8.25, "z": -18.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "35": {
+      "comment": "Airlock Right Partition - Front",
+      "shape": [0.5, 8, 2.5],
+      "position": { "x": 4, "y": 5, "z": -15.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "36": {
+      "comment": "Airlock Right Partition - Rear",
+      "shape": [0.5, 8, 2.5],
+      "position": { "x": 4, "y": 5, "z": -21.75 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "37": {
+      "comment": "Airlock Right Door Lintel",
+      "shape": [0.5, 1.5, 4],
+      "position": { "x": 4, "y": 8.25, "z": -18.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "38": {
+      "comment": "Command Bridge Console",
+      "shape": [14, 2, 2],
+      "position": { "x": 0, "y": 1.5, "z": 37 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "39": {
+      "comment": "Access Ladder leading down from Hatch",
+      "shape": [1, 8, 0.2],
+      "position": { "x": 0, "y": 5, "z": -14.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "wall"
+    },
+    "40": {
+      "comment": "Outer Facade - Underside Base Shell",
+      "shape": [28.4, 0.5, 65.5],
+      "position": { "x": 0, "y": -0.25, "z": 9.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "41": {
+      "comment": "Outer Facade - Roof Shell Left",
+      "shape": [10.5, 0.5, 50.5],
+      "position": { "x": -8.75, "y": 10.25, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "42": {
+      "comment": "Outer Facade - Roof Shell Right",
+      "shape": [10.5, 0.5, 50.5],
+      "position": { "x": 8.75, "y": 10.25, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "43": {
+      "comment": "Outer Facade - Roof Shell Front (Hatch Boundary)",
+      "shape": [7.4, 0.5, 41.5],
+      "position": { "x": 0, "y": 10.25, "z": 6.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "44": {
+      "comment": "Outer Facade - Roof Shell Rear (Hatch Boundary)",
+      "shape": [7.4, 0.5, 3.5],
+      "position": { "x": 0, "y": 10.25, "z": -21.75 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "45": {
+      "comment": "Outer Facade - Nose Roof Shell",
+      "shape": [28.4, 0.5, 14.5],
+      "position": { "x": 0, "y": 10.25, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "46": {
+      "comment": "Outer Facade - Left Hull Exterior Shell",
+      "shape": [0.5, 11, 50.5],
+      "position": { "x": -14.25, "y": 5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "47": {
+      "comment": "Outer Facade - Right Hull Exterior Shell",
+      "shape": [0.5, 11, 50.5],
+      "position": { "x": 14.25, "y": 5, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "48": {
+      "comment": "Outer Facade - Rear Hull Exterior Shell",
+      "shape": [29, 11, 0.5],
+      "position": { "x": 0, "y": 5, "z": -24.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "49": {
+      "comment": "Outer Facade - Nose Port Exterior Shell",
+      "shape": [0.5, 11, 14.5],
+      "position": { "x": -14.25, "y": 5, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "50": {
+      "comment": "Outer Facade - Nose Starboard Exterior Shell",
+      "shape": [0.5, 11, 14.5],
+      "position": { "x": 14.25, "y": 5, "z": 34 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "51": {
+      "comment": "Outer Facade - Front Nose Lower Shell",
+      "shape": [28.4, 3.5, 0.5],
+      "position": { "x": 0, "y": 1.25, "z": 42.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "52": {
+      "comment": "Outer Facade - Front Nose Upper Shell",
+      "shape": [28.4, 2.5, 0.5],
+      "position": { "x": 0, "y": 9.25, "z": 42.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "53": {
+      "comment": "Outer Facade - Front Nose Left Shell",
+      "shape": [6.2, 5, 0.5],
+      "position": { "x": -11.1, "y": 5.5, "z": 42.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "54": {
+      "comment": "Outer Facade - Front Nose Right Shell",
+      "shape": [6.2, 5, 0.5],
+      "position": { "x": 11.1, "y": 5.5, "z": 42.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "55": {
+      "comment": "Outer Facade - Front Windshield",
+      "shape": [16, 5, 0.5],
+      "position": { "x": 0, "y": 5.5, "z": 42.25 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "window"
+    },
+    "56": {
+      "comment": "Port Side Wing / Engine Pod Mount",
+      "shape": [12, 2, 22],
+      "position": { "x": -19.5, "y": 5, "z": -6 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "57": {
+      "comment": "Starboard Side Wing / Engine Pod Mount",
+      "shape": [12, 2, 22],
+      "position": { "x": 19.5, "y": 5, "z": -6 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "58": {
+      "comment": "Port Engine Thruster Block",
+      "shape": [6, 6, 12],
+      "position": { "x": -21, "y": 5, "z": -19 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "59": {
+      "comment": "Starboard Engine Thruster Block",
+      "shape": [6, 6, 12],
+      "position": { "x": 21, "y": 5, "z": -19 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "60": {
+      "comment": "Main Rear Center Engine Thruster",
+      "shape": [10, 6, 10],
+      "position": { "x": 0, "y": 5, "z": -28.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
+    },
+    "61": {
+      "comment": "Dorsal Fin / Upper Stabilizer",
+      "shape": [2, 6, 16],
+      "position": { "x": 0, "y": 13, "z": -14 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "texture": "outer"
     }
   },
   "model": "conTest.gltf",
