@@ -8,6 +8,7 @@ export let settings = {
     "pixelatedeffect": 1,
     "filmeffect": 1,
     "renderconstructs": 1,
+    "hidegui": 0,
 };
 export let settingsKeys = Object.keys(settings);
 

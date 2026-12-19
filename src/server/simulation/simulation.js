@@ -44,6 +44,9 @@ setInterval(async function () {
     }
   }
 
+  //if (con1) con1.position.z -= 0.005;
+  //con1.update();
+
   updateRays();
 }, 0);
 
@@ -216,36 +219,39 @@ function createNewCpu(id = Object.keys(cpus).length, position = new THREE.Vector
 
 /////////////// Start of Program ///////////////
 
+let con1 = null;
 function spawnBasicObjects() {
-  let floor = new NetworkObject("floor", "floor");
-  objects[floor.id] = floor;
-  floor.object.position.set(0, -5, 0);
-  floor.object.addToGame(game);
-
-  createNewCpu(0, new THREE.Vector3(-4, -1, -20), (id) => {
+  createNewCpu(0, new THREE.Vector3(-4, -1.5, -20), (id) => {
     Server.cpus[id].gpu.displayImage("https://raw.githubusercontent.com/RatLabStudio/Frontend/refs/heads/main/assets/media/ratlab80.png");
   });
-  /*createNewCpu(1, new THREE.Vector3(0, -1, -20), (id) => {
+  createNewCpu(2, new THREE.Vector3(0, -1.5, -20), (id) => {
     Server.cpus[id].glitching = true;
-  });*/
-  createNewCpu(1, new THREE.Vector3(4, -1, -20), (id) => {
+  });
+  createNewCpu(1, new THREE.Vector3(4, -1.5, -20), (id) => {
     Server.cpus[id].gpu.nextLine();
     Server.cpus[id].gpu.printString("Simulation Running...");
     Server.cpus[id].gpu.nextLine();
   });
 
   // Floating Crates:
-  for (let i = 0; i < 10; i++) {
+  /*for (let i = 0; i < 10; i++) {
     let box = new NetworkObject("box" + i, "crate");
     objects[box.id] = box;
     box.playerMovable = true;
     box.object.position.y = i * 10;
     box.object.addToGame(game);
-  }
+  }*/
 
-  let con1 = new Construct("conTest", new THREE.Vector3(-60, -5, 0), new THREE.Quaternion(0, 0, 0, 1), game);
-
+  //THREE.MathUtils.degToRad(180)
+  con1 = new Construct("conTest", new THREE.Vector3(0, -5, 16.5), new THREE.Vector3(0, THREE.MathUtils.degToRad(180), 0), game);
   constructs["con1"] = con1;
+
+  let box = new NetworkObject("box0", "crate");
+  objects[box.id] = box;
+  box.playerMovable = true;
+  box.object.position.set(11, -3, -7);
+  box.object.setRotation(0, THREE.MathUtils.degToRad(45), 0);
+  box.object.addToGame(game);
 }
 
 reset();

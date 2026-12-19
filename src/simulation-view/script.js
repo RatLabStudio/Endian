@@ -153,19 +153,22 @@ socket.on("sendSimulationSceneForView", (data) => {
     let con = data.constructs[newConKeys[i]];
     let conObjKeys = Object.keys(con.objs);
     if (!cons[newConKeys[i]]) {
-      cons[newConKeys[i]] = con;
+      con.meshGroup = new THREE.Group();
+      con.meshGroup.position.copy(con.position);
+      con.meshGroup.rotation.set(con.rotation.x, con.rotation.y, con.rotation.z);
+
       for (let c = 0; c < conObjKeys.length; c++) {
         let o = con.objs[conObjKeys[c]];
         o.mesh = new THREE.Mesh(new THREE.BoxGeometry(o.scale.x * 2, o.scale.y * 2, o.scale.z * 2), new THREE.MeshLambertMaterial({ color: 0x00ff99 }));
         o.mesh.position.set(o.position.x, o.position.y, o.position.z);
-        scene.add(o.mesh);
+        con.meshGroup.add(o.mesh);
       }
+
+      scene.add(con.meshGroup);
+      cons[newConKeys[i]] = con;
     } else {
-      for (let c = 0; c < conObjKeys.length; c++) {
-        let o = cons[newConKeys[i]].objs[c];
-        let newO = con.objs[conObjKeys[c]];
-        o.mesh.position.set(newO.position.x, newO.position.y, newO.position.z);
-      }
+      cons[newConKeys[i]].meshGroup.position.copy(con.position);
+      cons[newConKeys[i]].meshGroup.rotation.set(con.rotation.x, con.rotation.y, con.rotation.z);
     }
   }
 });

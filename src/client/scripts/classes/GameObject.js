@@ -1,14 +1,16 @@
 import * as THREE from "three";
 
 export class GameObject {
-  constructor(geometry, material, body, game) {
+  constructor(geometry, material, body, game, name = "") {
     this.geometry = geometry; // Visual shape of the object
     this.material = material; // Visual material of the object
     this.game = game;
+    this.name = name;
 
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+    this.mesh.name = this.name;
 
     this.body = body;
 
@@ -16,7 +18,7 @@ export class GameObject {
     this.body.sleepSpeedLimit = 1.0;
     this.body.sleepTimeLimit = 0.5;
 
-    if (this.game) {
+    if (this.game && this.game.world) {
       this.game.world.addBody(this.body);
       this.game.scene.add(this.mesh);
     }

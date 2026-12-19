@@ -1,39 +1,28 @@
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
 
-import { GameObject } from "./GameObject.js";
-
 import { readFile } from "node:fs/promises";
-class objectSet {
-  constructor(objs) {
-    this.objs = objs;
-  }
-
-  update() {
-    for (let i = 0; i < this.objs.length; i++) {
-      this.objs[i].update();
-    }
-  }
-}
 
 export class Construct {
-  constructor(id, position, quaternion, game) {
+  constructor(id, position, rotation, game) {
     this.id = id;
-    this.objs = [];
+
+    this.body = new CANNON.Body({
+      mass: 0,
+      material: new CANNON.Material({ friction: 0 }),
+    });
+    this.body.position.copy(position);
+    this.body.quaternion.setFromEuler(rotation.x, rotation.y, rotation.z);
+
+    this.meshGroup = new THREE.Group();
+    this.meshGroup.position.copy(position);
+    this.meshGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+
     this.objInstructions = {};
     this.position = position;
     this.simpleObjs = [];
-    //this.quaternion = quaternion;
+    this.rotation = rotation;
     this.game = game;
-    /* Objs Layout:
-    [
-        {
-            shape: [0, 0, 0],
-            position: new THREE.Vector3(0, 0, 0),
-            quaternion: new CANNON.Quaternion(0, 0, 0, 0)
-        }
-    ]
-    */
 
     this.buildFromInstructions();
   }
@@ -46,33 +35,38 @@ export class Construct {
     // Create GameObjects from instructions
     for (let i = 0; i < instKeys.length; i++) {
       let inst = data.instructions[i];
-      this.objs[i] = new GameObject(
-        new THREE.BoxGeometry(inst.shape[0], inst.shape[1], inst.shape[2]),
-        new THREE.MeshLambertMaterial({ color: 0x00cccc }),
-        new CANNON.Body({
-          mass: 0,
-          shape: new CANNON.Box(new CANNON.Vec3(inst.shape[0] / 2, inst.shape[1] / 2, inst.shape[2] / 2)),
-          material: new CANNON.Material({ friction: 0 }),
-        }),
-      );
-      this.objs[i].setPosition(inst.position.x, inst.position.y, inst.position.z);
-    }
 
-    this.object = new objectSet(this.objs);
+      let mesh = new THREE.Mesh(new THREE.BoxGeometry(inst.shape[0], inst.shape[1], inst.shape[2]), new THREE.MeshLambertMaterial({ color: 0x00cccc }));
+      mesh.position.set(inst.position.x, inst.position.y, inst.position.z);
+      this.meshGroup.add(mesh);
 
-    for (let i = 0; i < this.objs.length; i++) {
-      this.objs[i].position.x += this.position.x;
-      this.objs[i].position.y += this.position.y;
-      this.objs[i].position.z += this.position.z;
+      let shape = new CANNON.Box(new CANNON.Vec3(inst.shape[0] / 2, inst.shape[1] / 2, inst.shape[2] / 2));
+      this.body.addShape(shape, new CANNON.Vec3(inst.position.x, inst.position.y, inst.position.z));
+
+      this.game.scene.add(this.meshGroup);
+      this.game.world.addBody(this.body);
+
       this.simpleObjs[i] = {
         id: this.id + i,
-        position: this.objs[i].position,
-        quaternion: this.objs[i].quaternion,
-        scale: this.objs[i].body.shapes[0].halfExtents,
-        texture: data.instructions[i].texture
+        position: inst.position,
+        rotation: inst.rotation,
+        scale: shape.halfExtents,
+        texture: inst.texture,
+        hasModel: inst.hasModel,
       };
-      this.objs[i].addToGame(this.game);
     }
+  }
+
+  update() {
+    let recallRatio = 0.1;
+
+    this.meshGroup.position.x += (this.position.x - this.meshGroup.position.x) * recallRatio;
+    this.meshGroup.position.y += (this.position.y - this.meshGroup.position.y) * recallRatio;
+    this.meshGroup.position.z += (this.position.z - this.meshGroup.position.z) * recallRatio;
+
+    this.body.position.x += (this.position.x - this.body.position.x) * recallRatio;
+    this.body.position.y += (this.position.y - this.body.position.y) * recallRatio;
+    this.body.position.z += (this.position.z - this.body.position.z) * recallRatio;
   }
 
   // Returns an object containing only necessary data to send to clients
@@ -81,35 +75,19 @@ export class Construct {
       id: this.id,
       objs: this.simpleObjs,
       position: this.position,
-      quaternion: this.quaternion,
+      rotation: this.rotation,
     };
   }
 
-  receiveMovementFromServer(vector) {
-    /*this.object.body.velocity.x = 0;
-    this.object.body.velocity.y = 0;
-    this.object.body.velocity.z = 0;
-
-    this.object.body.angularVelocity.x = 0;
-    this.object.body.angularVelocity.y = 0;
-    this.object.body.angularVelocity.z = 0;
-
-    let difference = {
-      x: vector.position.x - this.object.body.position.x,
-      y: vector.position.y - this.object.body.position.y,
-      z: vector.position.z - this.object.body.position.z,
+  getPosData() {
+    return {
+      id: this.id,
+      position: this.position,
+      rotation: this.rotation,
     };
-
-    this.object.body.velocity.x = difference.x * 10;
-    this.object.body.velocity.y = difference.y * 10;
-    this.object.body.velocity.z = difference.z * 10;*/
   }
 
-  resetMass() {
-    //this.object.body.mass = this.storedMass;
-  }
+  receiveMovementFromServer(vector) {}
 
-  get quaternion() {
-    //return this.object.quaternion;
-  }
+  resetMass() {}
 }

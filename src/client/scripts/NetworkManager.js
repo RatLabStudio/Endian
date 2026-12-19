@@ -214,6 +214,7 @@ export function requestSimulationUpdate() {
   socket.emit("requestNewChatMessages"); // Gets all new chat messages
   socket.emit("requestAllCpuLocations");
   socket.emit("requestRays");
+  socket.emit("requestAllConstructPosData"); // Requests all the updated positions and rotations of constructs
 }
 
 /////////////// CPU Functions ///////////////
@@ -362,7 +363,18 @@ socket.on("sendAllConstructs", (newConstructs) => {
   let cKeys = Object.keys(newConstructs);
   for (let i = 0; i < cKeys.length; i++) {
     let c = newConstructs[cKeys[i]];
-    constructs[cKeys[i]] = new Construct(c.id, c.objs, c.position, new CANNON.Quaternion(0, 0, 0, 0), localPlayer.game);
+    constructs[cKeys[i]] = new Construct(c.id, c.objs, c.position, c.rotation, localPlayer.game);
   }
   loadedConstructs = true;
+});
+
+socket.on("sendAllConstructPosData", (newConstructs) => {
+  if (!loadedConstructs) return;
+  let cKeys = Object.keys(newConstructs);
+  for (let i = 0; i < cKeys.length; i++) {
+    let c = newConstructs[cKeys[i]];
+    constructs[cKeys[i]].position = c.position;
+    constructs[cKeys[i]].rotation = c.rotation;
+    constructs[cKeys[i]].update();
+  }
 });

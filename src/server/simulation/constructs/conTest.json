@@ -1,5 +1,6 @@
 {
   "id": "conTest",
+  "hasModel": false,
   "instructions": {
     "0": {
       "comment": "Main Lower Floor Base",

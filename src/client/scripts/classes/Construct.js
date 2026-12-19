@@ -16,6 +16,7 @@ const windowMat = new THREE.MeshStandardMaterial({
   opacity: 0,
 });
 
+// This function creates a material witha a repeating texture
 function createWorldSpaceMaterial(texture, tileSize = 1.0) {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
@@ -92,12 +93,23 @@ function createWorldSpaceMaterial(texture, tileSize = 1.0) {
 }
 
 export class Construct {
-  constructor(id, instructions, position, quaternion, game) {
+  constructor(id, instructions, position, rotation, game) {
     this.id = id; // This determines the model to use
     this.instructions = instructions;
-    this.objs = [];
+
+    this.meshGroup = new THREE.Group();
+    this.meshGroup.position.copy(position);
+    this.meshGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+
+    this.body = new CANNON.Body({
+      mass: 0,
+      material: new CANNON.Material({ friction: 0 }),
+    });
+    this.body.position.copy(position);
+    this.body.quaternion.setFromEuler(rotation.x, rotation.y, rotation.z);
+
     this.position = position;
-    this.quaternion = quaternion;
+    this.rotation = rotation;
     this.game = game; // Contains scene and physics world
     this.meshScale = 20; // Overall model scale, hard-coded after testing
 
@@ -114,33 +126,30 @@ export class Construct {
       else if (inst.texture == "wall") matToUse = wallMaterial;
       else if (inst.texture == "window") continue;
 
-      this.objs[i] = new GameObject(
-        new THREE.BoxGeometry(inst.scale.x * 2, inst.scale.y * 2, inst.scale.z * 2),
-        //new THREE.MeshLambertMaterial({ color: 0x00cccc, transparent: true, opacity: 0.0 }),
-        matToUse,
-        new CANNON.Body({
-          mass: 0,
-          shape: new CANNON.Box(new CANNON.Vec3(inst.scale.x, inst.scale.y, inst.scale.z)),
-          material: new CANNON.Material({ friction: 0 }),
-        }),
-        this.game,
+      let mesh = new THREE.Mesh(new THREE.BoxGeometry(inst.scale.x * 2, inst.scale.y * 2, inst.scale.z * 2), matToUse);
+      mesh.position.copy(inst.position);
+      mesh.rotation.set(inst.rotation.x, inst.rotation.y, inst.rotation.z);
+      this.meshGroup.add(mesh);
+
+      let shape = new CANNON.Box(new CANNON.Vec3(inst.scale.x, inst.scale.y, inst.scale.z));
+      this.body.addShape(
+        shape,
+        new CANNON.Vec3(inst.position.x, inst.position.y, inst.position.z),
+        new CANNON.Quaternion().setFromEuler(inst.rotation.x, inst.rotation.y, inst.rotation.z),
       );
-      this.objs[i].setPosition(inst.position.x, inst.position.y, inst.position.z);
     }
 
+    this.game.scene.add(this.meshGroup);
+    this.game.world.addBody(this.body);
+
     // Render the construct according to visibility setting
-    if (Settings.settings.renderconstructs == 1) this.render(true);
+    if (Settings.settings.renderconstructs == 1 && this.instructions.hasModel) this.render(true);
     else this.render(false);
   }
 
   render(useModel) {
     // Renders the basic bounding shapes of the construct
-    if (!useModel) {
-      for (let i = 0; i < this.objs.length; i++) {
-        this.objs[i].mesh.material.opacity = 1;
-      }
-      return;
-    }
+    if (!useModel) return;
 
     // Renders the 3D facade for the construct
     this.mesh = null;
@@ -164,5 +173,17 @@ export class Construct {
         this.render(false);
       },
     );
+  }
+
+  update() {
+    let recallRatio = 0.1;
+
+    this.meshGroup.position.x += (this.position.x - this.meshGroup.position.x) * recallRatio;
+    this.meshGroup.position.y += (this.position.y - this.meshGroup.position.y) * recallRatio;
+    this.meshGroup.position.z += (this.position.z - this.meshGroup.position.z) * recallRatio;
+
+    this.body.position.x += (this.position.x - this.body.position.x) * recallRatio;
+    this.body.position.y += (this.position.y - this.body.position.y) * recallRatio;
+    this.body.position.z += (this.position.z - this.body.position.z) * recallRatio;
   }
 }

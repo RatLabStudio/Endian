@@ -177,6 +177,11 @@ function applySettings() {
 
   player.camera.fov = player.normalFov;
   player.camera.updateProjectionMatrix();
+
+  let vis = "unset";
+  if (Settings.settings.hidegui == 1) vis = "hidden";
+  let hudElements = document.getElementsByClassName("hud");
+  for (let i = 0; i < hudElements.length; i++) hudElements[i].style.visibility = vis;
 }
 window.applySettings = applySettings;
 applySettings();
@@ -217,7 +222,7 @@ function animate() {
   cssRenderer.render(cssScene, player.camera);
   //}
   //guiRenderer.render(guiScene, guiCamera);
-  guiComposer.render();
+  if (Settings.settings.hidegui == 0) guiComposer.render();
 
   previousTime = currentTime;
 }
@@ -258,8 +263,8 @@ window.addEventListener("click", function () {
 
 /////////////// Start of Program ///////////////
 
-let ambient = new Lighting.Light(new THREE.AmbientLight(0xffffff, 0.1));
-guiScene.add(new THREE.AmbientLight(0xffffff, 0.5)); // The hand should alway be a little brighter than the scene
+let ambient = new Lighting.Light(new THREE.AmbientLight(0xffffff, 0.15));
+guiScene.add(new THREE.AmbientLight(0xffffff, 0.5)); // The hand should always be a little brighter than the scene
 
 GUI.loadHand(guiScene, player);
 Lighting.initializeLighting(game);

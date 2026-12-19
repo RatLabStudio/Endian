@@ -14,7 +14,7 @@ export let objects = {
       mass: 50,
       shape: new CANNON.Box(new CANNON.Vec3(1, 1, 1)),
       material: Physics.groundMaterial,
-    })
+    }),
   ),
   crate: new ModelObject(
     "assets/model/crate.gltf",
@@ -23,7 +23,7 @@ export let objects = {
       mass: 50,
       shape: new CANNON.Box(new CANNON.Vec3(1, 1, 1)),
       material: Physics.groundMaterial,
-    })
+    }),
   ),
   iBox: new InstancedObject(
     new THREE.BoxGeometry(2, 2, 2),
@@ -32,7 +32,7 @@ export let objects = {
       mass: 50,
       shape: new CANNON.Box(new CANNON.Vec3(1, 1, 1)),
     }),
-    1000
+    1000,
   ),
   ball: new GameObject(
     new THREE.SphereGeometry(0.75, 16, 16),
@@ -41,7 +41,7 @@ export let objects = {
       mass: 50,
       shape: new CANNON.Sphere(0.75),
       material: Physics.groundMaterial,
-    })
+    }),
   ),
   floor: new GameObject(
     new THREE.BoxGeometry(60, 5, 60),
@@ -50,7 +50,7 @@ export let objects = {
       mass: 0,
       shape: new CANNON.Box(new CANNON.Vec3(30, 2.5, 30)),
       material: Physics.groundMaterial,
-    })
+    }),
   ),
   player: new ModelObject(
     "assets/model/player.gltf",
@@ -59,7 +59,7 @@ export let objects = {
       mass: 150,
       shape: new CANNON.Cylinder(0.6, 0.6, 2.5, 8),
       material: Physics.slipperyMaterial,
-    })
+    }),
   ),
   computer: new GameObject(
     new THREE.BoxGeometry(0, 0, 0),
@@ -68,15 +68,15 @@ export let objects = {
       mass: 0,
       shape: new CANNON.Box(new CANNON.Vec3(1.25, 1, 0.75)),
       material: Physics.groundMaterial,
-    })
+    }),
   ),
   projectile: new GameObject(
     new THREE.BoxGeometry(0.1, 0.1, 0.1),
-    new THREE.MeshLambertMaterial({ color: 0xFFFFFF }),
+    new THREE.MeshLambertMaterial({ color: 0xffffff }),
     new CANNON.Body({
       mass: 0,
       shape: new CANNON.Box(new CANNON.Vec3(0.25, 0.25, 0.25)),
-    })
+    }),
   ),
 };
 
@@ -92,7 +92,9 @@ export function createObject(objectId) {
       material: resource.body.material,
       sleepSpeedLimit: 100000,
       sleepTimeLimit: 0,
-    })
+    }),
+    game,
+    objectId,
   );
 }
 
@@ -106,6 +108,6 @@ export function createModelObject(objectId, game) {
       shape: resource.body.shapes[0],
       material: resource.body.material,
     }),
-    game
+    game,
   );
 }

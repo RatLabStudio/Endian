@@ -105,7 +105,7 @@ export class Player {
           this.grounded = true;
           this.gameObject.body.velocity.y = 0;
         }
-      }.bind(this)
+      }.bind(this),
     );
 
     this.normalFov = Settings.settings.fov; // FOV of the camera
@@ -183,9 +183,9 @@ export class Player {
       new THREE.Vector3(
         this.gameObject.body.position.x,
         this.gameObject.body.position.y - this.gameObject.body.shapes[0].height / 2,
-        this.gameObject.body.position.z
+        this.gameObject.body.position.z,
       ),
-      new THREE.Vector3(0, -1, 0)
+      new THREE.Vector3(0, -1, 0),
     );
     let hits = rc.intersectObjects(this.game.scene.children);
 
@@ -351,7 +351,7 @@ export class Player {
         let rayToSend = {
           ray: raycaster.ray,
           sender: NetworkManager.localPlayer.networkId,
-          distanceTraveled: 0
+          distanceTraveled: 0,
         };
         NetworkManager.shootRay(rayToSend);
 
@@ -447,6 +447,7 @@ export class Player {
   lockControls() {
     if (!this.controls.isLocked) {
       this.controls.lock();
+      this.lastShot = performance.now();
     }
     //document.documentElement.requestFullscreen();
   }

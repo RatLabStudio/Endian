@@ -124,6 +124,13 @@ io.on("connection", (socket) => {
     socket.emit("sendAllConstructs", compressedConstructs);
   });
 
+  socket.on("requestAllConstructPosData", () => {
+    let constructKeys = Object.keys(Simulation.constructs);
+    let compressedConstructs = {};
+    for (let i = 0; i < constructKeys.length; i++) compressedConstructs[constructKeys[i]] = Simulation.constructs[constructKeys[i]].getPosData();
+    socket.emit("sendAllConstructPosData", compressedConstructs);
+  });
+
   /////////////// Networked Objects ///////////////
 
   socket.on("moveNetworkObject", (data) => {

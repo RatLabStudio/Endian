@@ -50,6 +50,11 @@ export class GameObject {
         this.mesh.position.set(x, y, z);
     }
 
+    setRotation(x, y, z) {
+        this.body.quaternion.setFromEuler(x, y, z);
+        this.mesh.rotation.set(x, y, z);
+    }
+
     setVelocity(x, y, z) {
         this.body.velocity.x = x;
         this.body.velocity.y = y;
