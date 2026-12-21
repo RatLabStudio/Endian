@@ -2,7 +2,8 @@ import { font } from "./font.js";
 import getPixels from "get-pixels";
 
 export class Graphics {
-  constructor(resolutionX, resolutionY) {
+  constructor(cpu, resolutionX, resolutionY) {
+    this.cpu = cpu;
     this.pixels = [];
     this.backgroundColor = "blue";
     this.fontColor = "white";
@@ -82,6 +83,9 @@ export class Graphics {
     this.caretPos = null;
     this.showingImage = false;
     this.currentRow = 0;
+    this.textPos.x = 9;
+    this.textPos.y = 7;
+    this.charLog = [];
   }
 
   setPixel(x, y, active) {
@@ -131,26 +135,40 @@ export class Graphics {
     }
   }
 
-  // Prints a character to the screen
-  printCharacter(char) {
-    // Clear the screen first if an image was being displayed
-    if (this.showingImage) {
-      this.clear();
-      this.textPos.x = 9;
-      this.textPos.y = 7;
-      this.charLog = [];
-      this.drawCaret();
-      this.startCaretBlink();
-    }
-
+  simplifyChar(char) {
     if (char == " ") char = "space";
     else if (char == ":") char = "colon";
     else if (char == "!") char = "exclamation";
     else if (char == ".") char = "dot";
     else if (char == '"') char = "quote";
+    return char;
+  }
+
+  unsimplifyChar(char) {
+    if (char == "space") char = " ";
+    else if (char == "color") char = ":";
+    else if (char == "exclamation") char = "!";
+    else if (char == "dot") char = ".";
+    else if (char == "quote") char = '"';
+    return char;
+  }
+
+  // Prints a character to the screen
+  printCharacter(char) {
+    // Clear the screen first if an image was being displayed
+    if (this.showingImage) {
+      this.clear();
+      this.drawCaret();
+      this.startCaretBlink();
+    }
+
+    char = this.simplifyChar(char);
 
     if (char == "backspace") {
       this.deleteCharacter();
+      return;
+    } else if (char == "enter") {
+      this.enterLine();
       return;
     }
 
@@ -171,9 +189,6 @@ export class Graphics {
     // Clear screen if full before drawing
     if (this.textPos.y + charHeight >= this.resolutionY) {
       this.clear();
-      this.textPos.x = 9;
-      this.textPos.y = 7;
-      this.charLog = [];
     }
 
     let drawX = this.textPos.x;
@@ -225,6 +240,7 @@ export class Graphics {
     for (let i = 0; i < str.length; i++) {
       this.printCharacter(str[i]);
     }
+    this.nextLine();
   }
 
   // Moves the cursor to the start of the next line
@@ -246,6 +262,14 @@ export class Graphics {
     }
   }
 
+  enterLine() {
+    let cmd = "";
+    for (let i = 0; i < this.charLog.length; i++) cmd += this.unsimplifyChar(this.charLog[i].char);
+    this.nextLine();
+    if (this.textPos.y > this.resolutionY / 2) this.clear();
+    this.cpu.runCommand(cmd);
+  }
+
   // Displays Image on Computer Screen
   displayImage(url) {
     this.stopCaretBlink();
@@ -261,12 +285,7 @@ export class Graphics {
 
         let pixelColors = [];
         for (let i = 0; i < pixels.data.length; i += 4) {
-          pixelColors.push([
-            pixels.data[i],
-            pixels.data[i + 1],
-            pixels.data[i + 2],
-            pixels.data[i + 3],
-          ]);
+          pixelColors.push([pixels.data[i], pixels.data[i + 1], pixels.data[i + 2], pixels.data[i + 3]]);
         }
 
         let x = 0,
@@ -276,16 +295,12 @@ export class Graphics {
             x = 0;
             y++;
           }
-          this.setPixel(
-            x,
-            y,
-            `rgba(${pixelColors[i][0]},${pixelColors[i][1]},${pixelColors[i][2]},${pixelColors[i][3]})`
-          );
+          this.setPixel(x, y, `rgba(${pixelColors[i][0]},${pixelColors[i][1]},${pixelColors[i][2]},${pixelColors[i][3]})`);
           x++;
         }
 
         this.showingImage = true;
-      }.bind(this)
+      }.bind(this),
     );
   }
 }

@@ -37,7 +37,8 @@ export class Player {
     crouch: 17, // Control
     jump: 32, // Space
     zoom: 67, // C
-    type: 13, // Enter
+    type: 191, // Slash, Enter is 13
+    interact: 69, // E
     fullscreen: 122, // F11
     resetSim: 46, // Delete
     radar: 81, // Q

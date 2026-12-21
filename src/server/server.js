@@ -218,7 +218,5 @@ export function sendMessageToAllPlayers(message) {
   for (let i = 0; i < playerKeys.length; i++) players[playerKeys[i]].newChatMessages.push(message);
 
   // Temporary - Sends console messages to a computer display
-  cpus[Object.keys(cpus).length - 1].gpu.nextLine();
   cpus[Object.keys(cpus).length - 1].gpu.printString(message.message);
-  cpus[Object.keys(cpus).length - 1].gpu.nextLine();
 }

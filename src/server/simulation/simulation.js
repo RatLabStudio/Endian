@@ -228,9 +228,7 @@ function spawnBasicObjects() {
     Server.cpus[id].glitching = true;
   });*/
   createNewCpu(1, new THREE.Vector3(4, -1.5, -20), (id) => {
-    Server.cpus[id].gpu.nextLine();
     Server.cpus[id].gpu.printString("Simulation Running...");
-    Server.cpus[id].gpu.nextLine();
   });
 
   // Floating Crates:

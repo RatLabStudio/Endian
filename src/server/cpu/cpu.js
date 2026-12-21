@@ -1,16 +1,21 @@
 import { NetworkObject } from "../simulation/objects/NetworkObject.js";
 import { Graphics } from "./graphics.js";
 
+import * as Commands from "./commands.js";
+
 export class CPU {
   constructor(id) {
     this.id = id;
-    this.gpu = new Graphics(128, 96);
+    this.gpu = new Graphics(this, 128, 96);
     this.object = new NetworkObject(this.id, "computer");
 
     this.textLines = [""]; // This array stores the raw string values of each row
 
     this.glitching = false;
     this.lastTick = 0;
+    this.awaiting = null;
+
+    Commands.initialize(this);
   }
 
   update() {
@@ -49,9 +54,12 @@ export class CPU {
   displayError(error) {
     this.gpu.backgroundColor = "rgba(200, 0, 0)";
     this.gpu.clear();
-    this.gpu.nextLine();
     this.gpu.printString("Error:");
-    this.gpu.nextLine();
     this.gpu.printString(error + "");
+  }
+
+  runCommand(cmd) {
+    if (!Commands.cmdList[cmd]) Commands.cmdList.unknown.function();
+    else Commands.cmdList[cmd].function();
   }
 }

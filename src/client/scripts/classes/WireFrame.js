@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import * as Lighting from "./Lighting.js";
 
 export class WireFrame {
   constructor(id, group, size, position, rotation, game) {
@@ -34,7 +35,9 @@ export class WireFrame {
     particleWireframe.scale.setScalar(this.size);
     particleWireframe.position.set(0, 0, 0);
     this.tGroup.add(particleWireframe);
-    this.tGroup.add(this.light);
+    //this.tGroup.add(this.light);
+    this.light.position.copy(this.tGroup.position);
+    new Lighting.Light(this.light);
   }
 
   displayMarker(id, position) {
