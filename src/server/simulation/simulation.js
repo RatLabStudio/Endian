@@ -224,9 +224,9 @@ function spawnBasicObjects() {
   createNewCpu(0, new THREE.Vector3(-4, -1.5, -20), (id) => {
     Server.cpus[id].gpu.displayImage("https://raw.githubusercontent.com/RatLabStudio/Frontend/refs/heads/main/assets/media/ratlab80.png");
   });
-  createNewCpu(2, new THREE.Vector3(0, -1.5, -20), (id) => {
+  /*createNewCpu(2, new THREE.Vector3(0, -1.5, -20), (id) => {
     Server.cpus[id].glitching = true;
-  });
+  });*/
   createNewCpu(1, new THREE.Vector3(4, -1.5, -20), (id) => {
     Server.cpus[id].gpu.nextLine();
     Server.cpus[id].gpu.printString("Simulation Running...");

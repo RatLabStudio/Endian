@@ -5,6 +5,8 @@ import { GameObject } from "./GameObject.js";
 import * as Settings from "../settings.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+import { WireFrame } from "./WireFrame.js";
+
 const loader = new THREE.TextureLoader();
 const floorTex = loader.load("assets/textures/floor.png");
 const wallTex = loader.load("assets/textures/wall.jpeg");
@@ -141,6 +143,9 @@ export class Construct {
 
     this.game.scene.add(this.meshGroup);
     this.game.world.addBody(this.body);
+
+    let wf = new WireFrame("0", this.meshGroup, 0.04, new THREE.Vector3(0, -1.5, -20), new THREE.Vector3(0, 0, 0), this.game);
+    wf.displayMarker("m0", new THREE.Vector3(-8.5, -1, 23));
 
     // Render the construct according to visibility setting
     if (Settings.settings.renderconstructs == 1 && this.instructions.hasModel) this.render(true);

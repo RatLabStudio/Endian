@@ -272,4 +272,6 @@ Lighting.initializeLighting(game);
 // Place the player in a random position
 player.setPosition(Math.round(Math.random() * 20 - 10), 4, Math.round(Math.random() * 20 - 10));
 
+//let wf = new WireFrame("0", g, 1, new THREE.Vector3(0, 4, 0), new THREE.Vector3(0, 0, 0), game);
+
 ////////////////////////////////////////////////////////////
