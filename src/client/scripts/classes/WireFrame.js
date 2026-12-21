@@ -52,7 +52,7 @@ export class WireFrame {
     //this.markers[id].position.set(this.position.x + position.x, this.position.y + position.y, this.position.z + position.z);
     //console.log(this.position)
     this.markers[id].position.set((this.position.x + position.x) * this.size , (this.position.y + position.y) * this.size, (this.position.z + position.z) * this.size);
-    console.log(this.markers[id].position);
+    
     this.tGroup.add(this.markers[id]);
   }
 }

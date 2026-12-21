@@ -7,6 +7,8 @@ export class CPU {
     this.gpu = new Graphics(128, 96);
     this.object = new NetworkObject(this.id, "computer");
 
+    this.textLines = [""]; // This array stores the raw string values of each row
+
     this.glitching = false;
     this.lastTick = 0;
   }
@@ -33,6 +35,14 @@ export class CPU {
       rowToUpdate: nextRowData.row,
       resolution: { x: this.gpu.resolutionX, y: this.gpu.resolutionY },
     };
+  }
+
+  typeChar(char) {
+    let currentLine = this.textLines.length - 1;
+    if (char == "backspace") this.textLines[currentLine] = this.textLines[currentLine].substring(0, this.textLines[currentLine].length - 1);
+    else this.textLines[this.textLines.length - 1] += `${char}`;
+    //console.log(this.textLines[currentLine]);
+    this.gpu.printCharacter(char);
   }
 
   // Displays an error message if the CPU encounters an error, to prevent the simulation from crashing

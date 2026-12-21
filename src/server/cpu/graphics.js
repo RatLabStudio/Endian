@@ -4,31 +4,40 @@ import getPixels from "get-pixels";
 export class Graphics {
   constructor(resolutionX, resolutionY) {
     this.pixels = [];
-
     this.backgroundColor = "blue";
     this.fontColor = "white";
-
     this.resolutionX = resolutionX;
     this.resolutionY = resolutionY;
 
-    for (let row = 0; row < resolutionY; row++) {
-      this.pixels.push([]);
-      for (let col = 0; col < resolutionX; col++) this.pixels[row][col] = this.backgroundColor;
-    }
-
     this.textPos = {
-      // FOR TEXT DEBUGGING
       x: 0,
       y: 0,
     };
 
+    this.caretHeight = 5;
+    this.caretColor = this.fontColor;
+    this.caretPos = null;
+    this.caretTimer = null;
+    this.caretBlinkRate = 500; // ms
+
+    this.showingImage = false;
+
     this.lastUpdate = [];
     this.currentRow = 0;
+
+    // Will store objects: { char, x, y, width, height }
+    this.charLog = [];
+
+    this.clear();
+    this.startCaretBlink();
   }
 
+  // Scan starting from currentRow and wrap around so typing at the top
+  // never starves changed rows near the bottom of the screen.
   checkForChangedRows() {
-    if (this.lastUpdate.length <= 0) return false;
-    for (let i = 0; i < this.pixels.length; i++) {
+    if (this.lastUpdate.length !== this.pixels.length) return false;
+    for (let offset = 0; offset < this.pixels.length; offset++) {
+      let i = (this.currentRow + offset) % this.pixels.length;
       for (let j = 0; j < this.pixels[i].length; j++) {
         if (this.lastUpdate[i][j] !== this.pixels[i][j]) return i;
       }
@@ -45,102 +54,201 @@ export class Graphics {
     let changedRow = this.checkForChangedRows();
     if (changedRow !== false) this.currentRow = changedRow;
 
+    let rowToSend = this.currentRow;
     let data = {
-      row: this.currentRow,
-      pixels: this.pixels[this.currentRow],
+      row: rowToSend,
+      pixels: this.pixels[rowToSend],
     };
 
+    // Only update the snapshot for the row we actually sent
+    if (this.lastUpdate.length !== this.pixels.length) {
+      this.lastUpdate = this.pixels.map((arr) => arr.slice());
+    } else {
+      this.lastUpdate[rowToSend] = this.pixels[rowToSend].slice();
+    }
+
     this.nextRow();
-
-    // Copy the pixel array to the lastUpdate array for storage
-    this.lastUpdate = this.pixels.map(function (arr) {
-      return arr.slice();
-    });
-
     return data;
   }
 
   clear() {
+    this.pixels = [];
     for (let row = 0; row < this.resolutionY; row++) {
       this.pixels.push([]);
-      for (let col = 0; col < this.resolutionX; col++) this.pixels[row][col] = this.backgroundColor;
+      for (let col = 0; col < this.resolutionX; col++) {
+        this.pixels[row][col] = this.backgroundColor;
+      }
     }
+    this.caretPos = null;
+    this.showingImage = false;
+    this.currentRow = 0;
   }
 
   setPixel(x, y, active) {
-    if (this.pixels && this.pixels[y] && this.pixels[y][x]) {
+    if (this.pixels && this.pixels[y] && this.pixels[y][x] !== undefined) {
       this.pixels[y][x] = active;
-      if (this.currentRow > y)
-        // Move the current row to the changed pixel
-        this.currentRow = y;
+    }
+  }
+
+  // Draws a 1px vertical caret at the current textPos
+  drawCaret() {
+    this.eraseCaret();
+    this.caretPos = { x: this.textPos.x, y: this.textPos.y };
+    for (let r = this.caretPos.y; r < this.caretPos.y + this.caretHeight; r++) {
+      this.setPixel(this.caretPos.x, r, this.caretColor);
+    }
+  }
+
+  // Erases the caret wherever it was last drawn
+  eraseCaret() {
+    if (!this.caretPos) return;
+    for (let r = this.caretPos.y; r < this.caretPos.y + this.caretHeight; r++) {
+      this.setPixel(this.caretPos.x, r, this.backgroundColor);
+    }
+    this.caretPos = null;
+  }
+
+  toggleCaret() {
+    if (this.caretPos) {
+      this.eraseCaret();
+    } else {
+      this.drawCaret();
+    }
+  }
+
+  startCaretBlink(intervalMs = this.caretBlinkRate) {
+    this.stopCaretBlink();
+    this.caretBlinkRate = intervalMs;
+    this.caretTimer = setInterval(() => {
+      this.toggleCaret();
+    }, this.caretBlinkRate);
+  }
+
+  stopCaretBlink() {
+    if (this.caretTimer !== null) {
+      clearInterval(this.caretTimer);
+      this.caretTimer = null;
     }
   }
 
   // Prints a character to the screen
   printCharacter(char) {
+    // Clear the screen first if an image was being displayed
+    if (this.showingImage) {
+      this.clear();
+      this.textPos.x = 9;
+      this.textPos.y = 7;
+      this.charLog = [];
+      this.drawCaret();
+      this.startCaretBlink();
+    }
+
     if (char == " ") char = "space";
     else if (char == ":") char = "colon";
     else if (char == "!") char = "exclamation";
     else if (char == ".") char = "dot";
     else if (char == '"') char = "quote";
 
-    // Clearing the area for the next character:
-    /*for (let i = this.textPos.x + 1; i < this.textPos.x + 2; i++) {
-      for (let j = this.textPos.y; j < this.textPos.y + 5; j++) this.setPixel(i, j, this.backgroundColor);
-    }*/
-
-    char = font[char.toLowerCase()];
-    if (!char) return;
-
-    for (let i = 0; i < char.length; i++) {
-      for (let j = 0; j < char[i].length; j++) {
-        if (char[i][j] === 1) this.setPixel(j + this.textPos.x, i + this.textPos.y, this.fontColor);
-      }
+    if (char == "backspace") {
+      this.deleteCharacter();
+      return;
     }
 
-    this.textPos.x += char[0].length + 1;
+    let rawChar = char;
+    let glyph = font[char.toLowerCase()];
+    if (!glyph) return;
 
-    if (this.textPos.x >= this.resolutionX - 12) this.nextLine();
+    this.eraseCaret();
 
-    // Drawing the Caret:
-    /*for (let i = this.textPos.x + 1; i < this.textPos.x + 2; i++) {
-      for (let j = this.textPos.y; j < this.textPos.y + 5; j++) this.setPixel(i, j, true);
-    }*/
+    let charWidth = glyph[0].length;
+    let charHeight = glyph.length;
 
-    // CLEAR SCREEN WHEN ITS FULL:
-    if (this.textPos.y >= this.resolutionY) {
+    // Wrap BEFORE drawing if the character won't fit on the current line
+    if (this.textPos.x + charWidth >= this.resolutionX - 12) {
+      this.continueLine(false);
+    }
+
+    // Clear screen if full before drawing
+    if (this.textPos.y + charHeight >= this.resolutionY) {
       this.clear();
       this.textPos.x = 9;
       this.textPos.y = 7;
+      this.charLog = [];
     }
+
+    let drawX = this.textPos.x;
+    let drawY = this.textPos.y;
+
+    for (let i = 0; i < charHeight; i++) {
+      for (let j = 0; j < charWidth; j++) {
+        if (glyph[i][j] === 1) {
+          this.setPixel(j + drawX, i + drawY, this.fontColor);
+        }
+      }
+    }
+
+    this.charLog.push({
+      char: rawChar,
+      x: drawX,
+      y: drawY,
+      width: charWidth,
+      height: charHeight,
+    });
+
+    this.textPos.x += charWidth + 1;
+    this.drawCaret();
+    this.startCaretBlink();
+  }
+
+  deleteCharacter() {
+    if (this.charLog.length <= 0) return;
+
+    this.eraseCaret();
+
+    let last = this.charLog.pop();
+
+    for (let r = last.y; r < last.y + last.height; r++) {
+      for (let c = last.x; c < last.x + last.width; c++) {
+        this.setPixel(c, r, this.backgroundColor);
+      }
+    }
+
+    this.textPos.x = last.x;
+    this.textPos.y = last.y;
+    this.drawCaret();
+    this.startCaretBlink();
   }
 
   // Prints a string of characters to the screen
   printString(str) {
     str = str.toLowerCase();
     for (let i = 0; i < str.length; i++) {
-      let char = str[i];
-      if (char == " ") char = "space";
-      else if (char == ":") char = "colon";
-      else if (char == "!") char = "exclamation";
-      else if (char == ".") char = "dot";
-      this.printCharacter(char);
+      this.printCharacter(str[i]);
     }
   }
 
   // Moves the cursor to the start of the next line
   nextLine() {
-    // Caret erase:
-    /*for (let i = this.textPos.x + 1; i < this.textPos.x + 2; i++) {
-      for (let j = this.textPos.y; j < this.textPos.y + 5; j++) this.setPixel(i, j, this.backgroundColor);
-    }*/
-
+    this.eraseCaret();
     this.textPos.x = 9;
     this.textPos.y += 7;
+    this.charLog = [];
+    this.drawCaret();
+    this.startCaretBlink();
+  }
+
+  continueLine(shouldDrawCaret = true) {
+    this.eraseCaret();
+    this.textPos.x = 9;
+    this.textPos.y += 7;
+    if (shouldDrawCaret) {
+      this.drawCaret();
+    }
   }
 
   // Displays Image on Computer Screen
   displayImage(url) {
+    this.stopCaretBlink();
     this.clear();
 
     getPixels(
@@ -151,13 +259,16 @@ export class Graphics {
           return;
         }
 
-        // Get Pixel Data and convert it into RGBA order:
         let pixelColors = [];
         for (let i = 0; i < pixels.data.length; i += 4) {
-          pixelColors.push([pixels.data[i], pixels.data[i + 1], pixels.data[i + 2], pixels.data[i + 3]]);
+          pixelColors.push([
+            pixels.data[i],
+            pixels.data[i + 1],
+            pixels.data[i + 2],
+            pixels.data[i + 3],
+          ]);
         }
 
-        // Set the pixels based on the new format:
         let x = 0,
           y = 0;
         for (let i = 0; i < pixelColors.length; i++) {
@@ -165,9 +276,15 @@ export class Graphics {
             x = 0;
             y++;
           }
-          this.setPixel(x, y, `rgba(${pixelColors[i][0]},${pixelColors[i][1]},${pixelColors[i][2]},${pixelColors[i][3]})`);
+          this.setPixel(
+            x,
+            y,
+            `rgba(${pixelColors[i][0]},${pixelColors[i][1]},${pixelColors[i][2]},${pixelColors[i][3]})`
+          );
           x++;
         }
+
+        this.showingImage = true;
       }.bind(this)
     );
   }
