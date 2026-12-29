@@ -20,7 +20,7 @@ export let elements = {
     unit: "",
     thresholds: [45, 30, 15, 0],
   },
-  groundDistance: {
+  /*groundDistance: {
     display: document.getElementById("groundDistance"),
     label: "Ground Distance",
     unit: "",
@@ -31,7 +31,7 @@ export let elements = {
     label: "State",
     unit: "",
     thresholds: ["ready", "loading_simulation", "connecting_to_server", "loading", "start"],
-  },
+  },*/
   playerCount: {
     display: document.getElementById("playerCount"),
     label: "Connected Players",

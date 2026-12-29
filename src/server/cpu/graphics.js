@@ -155,13 +155,6 @@ export class Graphics {
 
   // Prints a character to the screen
   printCharacter(char) {
-    // Clear the screen first if an image was being displayed
-    if (this.showingImage) {
-      this.clear();
-      this.drawCaret();
-      this.startCaretBlink();
-    }
-
     char = this.simplifyChar(char);
 
     if (char == "backspace") {
@@ -175,6 +168,14 @@ export class Graphics {
     let rawChar = char;
     let glyph = font[char.toLowerCase()];
     if (!glyph) return;
+
+    // Clear the screen first if an image was being displayed
+    if (this.showingImage || this.cpu.glitching) {
+      this.cpu.glitching = false;
+      this.clear();
+      this.drawCaret();
+      this.startCaretBlink();
+    }
 
     this.eraseCaret();
 

@@ -216,7 +216,4 @@ export function createCpu(id) {
 export function sendMessageToAllPlayers(message) {
   let playerKeys = Object.keys(players);
   for (let i = 0; i < playerKeys.length; i++) players[playerKeys[i]].newChatMessages.push(message);
-
-  // Temporary - Sends console messages to a computer display
-  cpus[Object.keys(cpus).length - 1].gpu.printString(message.message);
 }

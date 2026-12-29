@@ -34,6 +34,7 @@ export class Construct {
 
     // Create GameObjects from instructions
     for (let i = 0; i < instKeys.length; i++) {
+      if (!data.instructions[i]) continue;
       let inst = data.instructions[i];
 
       let mesh = new THREE.Mesh(new THREE.BoxGeometry(inst.shape[0], inst.shape[1], inst.shape[2]), new THREE.MeshLambertMaterial({ color: 0x00cccc }));

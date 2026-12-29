@@ -6,6 +6,7 @@ import * as Settings from "../settings.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 import { WireFrame } from "./WireFrame.js";
+import * as Lighting from "./Lighting.js";
 
 const loader = new THREE.TextureLoader();
 const floorTex = loader.load("assets/textures/floor.png");
@@ -103,6 +104,14 @@ export class Construct {
     this.meshGroup.position.copy(position);
     this.meshGroup.rotation.set(rotation.x, rotation.y, rotation.z);
 
+    this.lightGroup = new THREE.Group();
+    this.lightGroup.position.copy(position);
+    this.lightGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+
+    this.guiLightGroup = new THREE.Group();
+    this.guiLightGroup.position.copy(position);
+    this.guiLightGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+
     this.body = new CANNON.Body({
       mass: 0,
       material: new CANNON.Material({ friction: 0 }),
@@ -118,15 +127,28 @@ export class Construct {
     let floorMaterial = createWorldSpaceMaterial(floorTex, 20);
     let wallMaterial = createWorldSpaceMaterial(wallTex, 30);
     let outerMaterial = createWorldSpaceMaterial(outerTex, 5);
+    let lightMaterial = new THREE.MeshBasicMaterial({ color: 0x555555 });
 
     // Build objects from instructions
     for (let i = 0; i < this.instructions.length; i++) {
+      if (!this.instructions[i]) continue;
       let inst = this.instructions[i];
 
       let matToUse = outerMaterial;
       if (inst.texture == "floor") matToUse = floorMaterial;
       else if (inst.texture == "wall") matToUse = wallMaterial;
       else if (inst.texture == "window") continue;
+      else if (inst.texture == "light") {
+        matToUse = lightMaterial;
+        let l = new THREE.PointLight(0xffffe0, 16, 0, 2.5);
+        l.position.set(inst.position.x, inst.position.y - 0.5, inst.position.z);
+        this.lightGroup.add(l);
+        let gL = l.clone();
+        this.guiLightGroup.add(gL);
+        /*let m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+        m.position.copy(l.position);
+        this.lightGroup.add(m);*/
+      } else matToUse = outerMaterial;
 
       let mesh = new THREE.Mesh(new THREE.BoxGeometry(inst.scale.x * 2, inst.scale.y * 2, inst.scale.z * 2), matToUse);
       mesh.position.copy(inst.position);
@@ -142,6 +164,8 @@ export class Construct {
     }
 
     this.game.scene.add(this.meshGroup);
+    this.game.scene.add(this.lightGroup);
+    Lighting.guiLightGroup.add(this.guiLightGroup);
     this.game.world.addBody(this.body);
 
     let wf = new WireFrame("0", this.meshGroup, 0.04, new THREE.Vector3(0, -1.5, -20), new THREE.Vector3(0, 0, 0), this.game);

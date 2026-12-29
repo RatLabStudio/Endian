@@ -1,7 +1,7 @@
 import { NetworkObject } from "../simulation/objects/NetworkObject.js";
 import { Graphics } from "./graphics.js";
 
-import * as Commands from "./commands.js";
+import { Executor } from "./executor.js";
 
 export class CPU {
   constructor(id) {
@@ -15,7 +15,8 @@ export class CPU {
     this.lastTick = 0;
     this.awaiting = null;
 
-    Commands.initialize(this);
+    //Commands.initialize(this);
+    this.executor = new Executor(this);
   }
 
   update() {
@@ -59,7 +60,6 @@ export class CPU {
   }
 
   runCommand(cmd) {
-    if (!Commands.cmdList[cmd]) Commands.cmdList.unknown.function();
-    else Commands.cmdList[cmd].function();
+    this.executor.execute(cmd);
   }
 }

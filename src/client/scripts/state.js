@@ -34,7 +34,7 @@ export function setState(state) {
         document.getElementById("loadingScreen").style.visibility = "unset"; // SET TO HIDDEN FOR DEBUG
     }
 
-    UI.setElement("gameState", state)
+    //UI.setElement("gameState", state)
 }
 
 function capitalize(string) {

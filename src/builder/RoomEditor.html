@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Model Instruction Viewer</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Three.js v0.160.0 Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.65);
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.45;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased">
+  <!-- Full-Viewport WebGL Container -->
+  <div id="canvas-container" class="w-screen h-screen"></div>
+
+  <!-- Visible Runtime Error Banner (hidden unless an error occurs) -->
+  <div id="error-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[100] max-w-xl w-[92vw] rounded-xl bg-red-950/95 border border-red-500/60 p-4 text-xs text-red-100 shadow-2xl">
+    <div class="font-semibold text-red-300 mb-1 flex items-center justify-between">
+      <span>Viewer Error</span>
+      <button id="error-close" class="text-red-300 hover:text-white px-1.5 py-0.5 rounded bg-red-900/60">&times;</button>
+    </div>
+    <pre id="error-message" class="font-mono whitespace-pre-wrap break-words text-[11px] leading-relaxed"></pre>
+  </div>
+
+  <!-- Top Header / Utility Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand / Model Info -->
+    <div class="glass-panel rounded-xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+      <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold text-slate-100 leading-tight flex items-center gap-2">
+          Model Viewer
+          <span id="model-id-badge" class="font-mono text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-800/90 text-sky-300 border border-slate-700/80">conTest</span>
+        </h1>
+        <p class="text-[11px] text-slate-400 leading-tight mt-0.5">
+          <span id="instruction-count">0</span> instructions &bull; Orbit, zoom &amp; click to inspect
+        </p>
+      </div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="glass-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto flex-wrap">
+      <button id="btn-toggle-sidebar" title="Toggle Instructions List" class="px-3 py-1.5 rounded-lg text-xs font-medium text-sky-300 bg-sky-500/15 border border-sky-500/30 hover:bg-sky-500/25 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+        <span class="hidden sm:inline">List</span>
+      </button>
+
+      <div class="w-px h-5 bg-slate-700/70"></div>
+
+      <button id="btn-reset-camera" title="Reset Camera View" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-700/60 border border-transparent hover:border-slate-600/50 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span class="hidden sm:inline">Reset</span>
+      </button>
+
+      <button id="btn-toggle-cam-mode" title="Toggle First-Person Look / Orbit Mode" class="px-3 py-1.5 rounded-lg text-xs font-medium text-violet-300 bg-violet-500/15 border border-violet-500/30 hover:bg-violet-500/25 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span id="cam-mode-label" class="hidden sm:inline">Look</span>
+      </button>
+
+      <button id="btn-undo" title="Undo (Ctrl+Z)" disabled class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-700/60 border border-transparent hover:border-slate-600/50 transition flex items-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none">
+        <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14L4 9l5-5"></path>
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+        </svg>
+        <span class="hidden sm:inline">Undo</span>
+      </button>
+
+      <button id="btn-toggle-wireframe" title="Toggle Wireframe Mode" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-700/60 border border-transparent hover:border-slate-600/50 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="3" y1="9" x2="21" y2="9"></line>
+          <line x1="3" y1="15" x2="21" y2="15"></line>
+          <line x1="9" y1="3" x2="9" y2="21"></line>
+          <line x1="15" y1="3" x2="15" y2="21"></line>
+        </svg>
+        <span class="hidden sm:inline">Wireframe</span>
+      </button>
+
+      <button id="btn-toggle-grid" title="Toggle Ground Grid & Axes" class="px-3 py-1.5 rounded-lg text-xs font-medium text-sky-300 bg-sky-500/15 border border-sky-500/30 hover:bg-sky-500/25 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3h18v18H3z"></path>
+          <path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path>
+        </svg>
+        <span class="hidden sm:inline">Grid</span>
+      </button>
+
+      <div class="w-px h-5 bg-slate-700/70"></div>
+
+      <button id="btn-add-box" title="Add New Box Instruction" class="px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span class="hidden sm:inline">Add Box</span>
+      </button>
+
+      <button id="btn-open-json" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center gap-1.5 shadow-sm shadow-sky-900/50">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+        <span>JSON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Sidebar: Instructions List -->
+  <aside id="instructions-sidebar" class="fixed top-20 left-3 bottom-20 z-10 w-64 glass-panel rounded-xl flex flex-col transition-all duration-200">
+    <div class="px-3.5 py-2.5 border-b border-slate-700/50 flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Instructions</span>
+      <span id="sidebar-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">0</span>
+    </div>
+    <div id="instructions-list" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-1"></div>
+  </aside>
+
+  <!-- Right Panel: Live Editable Inspector -->
+  <aside id="inspector-panel" class="fixed top-20 right-3 z-10 w-72 max-h-[calc(100vh-11rem)] overflow-y-auto custom-scroll glass-panel rounded-xl p-3.5 space-y-3 opacity-0 translate-x-4 pointer-events-none transition-all duration-200">
+    <div class="flex items-center justify-between border-b border-slate-700/50 pb-2">
+      <div class="flex items-center gap-2">
+        <span id="insp-id" class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40">#0</span>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Inspector</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-duplicate" title="Duplicate Box" class="p-1.5 rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-slate-700/60 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+        <button id="btn-delete" title="Delete Box" class="p-1.5 rounded-lg text-slate-300 hover:text-rose-400 hover:bg-rose-500/15 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Comment -->
+    <div class="space-y-1">
+      <label for="insp-comment" class="text-[11px] font-medium text-slate-400">Comment</label>
+      <input id="insp-comment" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none text-xs text-slate-100" />
+    </div>
+
+    <!-- Texture -->
+    <div class="space-y-1">
+      <label for="insp-texture" class="text-[11px] font-medium text-slate-400">Texture Tag</label>
+      <div class="flex items-center gap-2">
+        <span id="insp-texture-swatch" class="w-4 h-4 rounded-md border border-slate-600/80 shrink-0"></span>
+        <input id="insp-texture" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+      </div>
+    </div>
+
+    <!-- Shape (W / H / D) -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-medium text-slate-400">Shape (W, H, D)</span>
+        <div class="flex items-center gap-1">
+          <button id="btn-scale-anchor-mode" type="button" title="Toggle One-Direction Scaling" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700/70 hover:text-slate-200 transition">Center</button>
+          <span class="text-[10px] font-mono text-slate-500">units</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-rose-400">W</span>
+          <input id="insp-shape-x" type="number" step="0.1" min="0.1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-emerald-400">H</span>
+          <input id="insp-shape-y" type="number" step="0.1" min="0.1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-sky-400">D</span>
+          <input id="insp-shape-z" type="number" step="0.1" min="0.1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+      </div>
+      <div id="scale-anchor-row" class="hidden grid-cols-3 gap-1.5 pt-1">
+        <button type="button" data-anchor-axis="x" class="anchor-axis-btn py-0.5 rounded text-[10px] font-mono bg-rose-500/15 text-rose-300 border border-rose-400/30 hover:bg-rose-500/25 transition">X: +</button>
+        <button type="button" data-anchor-axis="y" class="anchor-axis-btn py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/25 transition">Y: +</button>
+        <button type="button" data-anchor-axis="z" class="anchor-axis-btn py-0.5 rounded text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-400/30 hover:bg-sky-500/25 transition">Z: +</button>
+      </div>
+    </div>
+
+    <!-- Position (X / Y / Z) -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-medium text-slate-400">Position</span>
+        <span class="text-[10px] font-mono text-slate-500">XYZ</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-rose-400">X</span>
+          <input id="insp-pos-x" type="number" step="0.1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-emerald-400">Y</span>
+          <input id="insp-pos-y" type="number" step="0.1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-sky-400">Z</span>
+          <input id="insp-pos-z" type="number" step="0.1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Rotation (degrees) -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-medium text-slate-400">Rotation</span>
+        <span class="text-[10px] font-mono text-slate-500">deg</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-rose-400">X°</span>
+          <input id="insp-rot-x" type="number" step="1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-emerald-400">Y°</span>
+          <input id="insp-rot-y" type="number" step="1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-mono text-sky-400">Z°</span>
+          <input id="insp-rot-z" type="number" step="1" class="w-full px-2 py-1 rounded bg-slate-950/70 border border-slate-700/70 focus:border-sky-400 outline-none font-mono text-xs text-slate-100" />
+        </label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="fixed z-30 pointer-events-none opacity-0 transition-opacity duration-100 px-2.5 py-1.5 rounded-lg glass-panel text-xs flex items-center gap-2 max-w-xs">
+    <span id="tooltip-id" class="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">#0</span>
+    <span id="tooltip-comment" class="text-slate-100 truncate">Comment</span>
+  </div>
+
+  <!-- Floating Bottom Transform Toolbar -->
+  <div id="transform-toolbar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center pointer-events-none">
+    <div class="glass-panel rounded-xl p-1.5 flex items-center gap-1 pointer-events-auto relative">
+      <button data-mode="view" class="transform-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium text-sky-300 bg-sky-500/20 border border-sky-400/40 transition flex items-center gap-1.5" title="Select (1)">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"></path>
+        </svg>
+        <span class="hidden sm:inline">Select</span>
+        <kbd class="hidden md:inline font-mono text-[10px] opacity-60">1</kbd>
+      </button>
+
+      <button data-mode="translate" class="transform-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/60 border border-transparent transition flex items-center gap-1.5" title="Move (2)">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline>
+          <polyline points="15 19 12 22 9 19"></polyline><polyline points="19 9 22 12 19 15"></polyline>
+          <line x1="2" y1="12" x2="22" y2="12"></line><line x1="12" y1="2" x2="12" y2="22"></line>
+        </svg>
+        <span class="hidden sm:inline">Move</span>
+        <kbd class="hidden md:inline font-mono text-[10px] opacity-60">2</kbd>
+      </button>
+
+      <button data-mode="rotate" class="transform-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/60 border border-transparent transition flex items-center gap-1.5" title="Rotate (3)">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+          <path d="M21 3v5h-5"></path>
+        </svg>
+        <span class="hidden sm:inline">Rotate</span>
+        <kbd class="hidden md:inline font-mono text-[10px] opacity-60">3</kbd>
+      </button>
+
+      <button data-mode="scale" class="transform-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/60 border border-transparent transition flex items-center gap-1.5" title="Scale (4)">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 3l-6 6"></path><path d="M21 3h-5"></path><path d="M21 3v5"></path>
+          <path d="M3 21l6-6"></path><path d="M3 21h5"></path><path d="M3 21v-5"></path>
+        </svg>
+        <span class="hidden sm:inline">Scale</span>
+        <kbd class="hidden md:inline font-mono text-[10px] opacity-60">4</kbd>
+      </button>
+
+      <div class="w-px h-5 bg-slate-700/70 mx-0.5"></div>
+
+      <!-- Snap Toggle + Settings Gear -->
+      <div class="relative flex items-center gap-0.5">
+        <button id="btn-toggle-snap" title="Toggle Grid Snap" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:bg-slate-700/60 border border-transparent transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7v6a8 8 0 0 0 16 0V7"></path>
+            <line x1="4" y1="7" x2="8" y2="7"></line>
+            <line x1="16" y1="7" x2="20" y2="7"></line>
+          </svg>
+          <span class="hidden sm:inline">Snap</span>
+        </button>
+
+        <button id="btn-toggle-auto-snap" title="Toggle Auto Snap to Objects" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:bg-slate-700/60 border border-transparent transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M10 6.5h4a2 2 0 0 1 2 2v5.5"></path>
+          </svg>
+          <span class="hidden sm:inline">Auto</span>
+        </button>
+
+        <span id="snap-active-badge" class="hidden px-2 py-0.5 mx-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 font-mono text-[10px] font-semibold text-cyan-300"></span>
+
+        <button id="btn-snap-settings" title="Snap Increments" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+
+        <!-- Snap Increments Popover -->
+        <div id="snap-popover" class="hidden absolute bottom-full right-0 mb-3 w-72 glass-panel rounded-xl p-3.5 shadow-2xl border border-slate-700/70 space-y-3 z-30">
+          <div class="flex items-center justify-between border-b border-slate-700/50 pb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Snap Increments</span>
+            <span id="snap-status-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">OFF</span>
+          </div>
+
+          <!-- Move Snap -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="snap-move-input" class="text-[11px] font-medium text-slate-300">Move <span class="text-slate-500 font-normal">(units)</span></label>
+              <input id="snap-move-input" type="number" step="0.05" min="0.01" value="0.5" class="w-16 px-2 py-0.5 rounded bg-slate-950/70 border border-slate-700/70 focus:border-amber-400 outline-none font-mono text-[11px] text-amber-300 text-right" />
+            </div>
+            <div class="grid grid-cols-6 gap-1">
+              <button type="button" data-snap-target="move" data-snap-val="0.1" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">0.1</button>
+              <button type="button" data-snap-target="move" data-snap-val="0.25" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">.25</button>
+              <button type="button" data-snap-target="move" data-snap-val="0.5" class="snap-preset-btn py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-mono transition">0.5</button>
+              <button type="button" data-snap-target="move" data-snap-val="1" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">1</button>
+              <button type="button" data-snap-target="move" data-snap-val="2" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">2</button>
+              <button type="button" data-snap-target="move" data-snap-val="5" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">5</button>
+            </div>
+          </div>
+
+          <!-- Rotate Snap -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="snap-rotate-input" class="text-[11px] font-medium text-slate-300">Rotate <span class="text-slate-500 font-normal">(deg)</span></label>
+              <input id="snap-rotate-input" type="number" step="1" min="0.5" max="180" value="15" class="w-16 px-2 py-0.5 rounded bg-slate-950/70 border border-slate-700/70 focus:border-amber-400 outline-none font-mono text-[11px] text-amber-300 text-right" />
+            </div>
+            <div class="grid grid-cols-5 gap-1">
+              <button type="button" data-snap-target="rotate" data-snap-val="5" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">5&deg;</button>
+              <button type="button" data-snap-target="rotate" data-snap-val="15" class="snap-preset-btn py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-mono transition">15&deg;</button>
+              <button type="button" data-snap-target="rotate" data-snap-val="30" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">30&deg;</button>
+              <button type="button" data-snap-target="rotate" data-snap-val="45" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">45&deg;</button>
+              <button type="button" data-snap-target="rotate" data-snap-val="90" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">90&deg;</button>
+            </div>
+          </div>
+
+          <!-- Scale Snap -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="snap-scale-input" class="text-[11px] font-medium text-slate-300">Scale <span class="text-slate-500 font-normal">(units)</span></label>
+              <input id="snap-scale-input" type="number" step="0.05" min="0.01" value="0.25" class="w-16 px-2 py-0.5 rounded bg-slate-950/70 border border-slate-700/70 focus:border-amber-400 outline-none font-mono text-[11px] text-amber-300 text-right" />
+            </div>
+            <div class="grid grid-cols-5 gap-1">
+              <button type="button" data-snap-target="scale" data-snap-val="0.05" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">.05</button>
+              <button type="button" data-snap-target="scale" data-snap-val="0.1" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">0.1</button>
+              <button type="button" data-snap-target="scale" data-snap-val="0.25" class="snap-preset-btn py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-mono transition">.25</button>
+              <button type="button" data-snap-target="scale" data-snap-val="0.5" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">0.5</button>
+              <button type="button" data-snap-target="scale" data-snap-val="1" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">1</button>
+            </div>
+          </div>
+
+          <!-- Auto Snap Distance -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-700/50">
+            <div class="flex items-center justify-between">
+              <label for="snap-auto-dist-input" class="text-[11px] font-medium text-cyan-300">Auto Distance <span class="text-slate-500 font-normal">(units)</span></label>
+              <input id="snap-auto-dist-input" type="number" step="0.1" min="0.1" value="1.5" class="w-16 px-2 py-0.5 rounded bg-slate-950/70 border border-slate-700/70 focus:border-cyan-400 outline-none font-mono text-[11px] text-cyan-300 text-right" />
+            </div>
+            <div class="grid grid-cols-5 gap-1">
+              <button type="button" data-snap-target="autoDistance" data-snap-val="0.5" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">0.5</button>
+              <button type="button" data-snap-target="autoDistance" data-snap-val="1" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">1</button>
+              <button type="button" data-snap-target="autoDistance" data-snap-val="1.5" class="snap-preset-btn py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-[10px] font-mono transition">1.5</button>
+              <button type="button" data-snap-target="autoDistance" data-snap-val="2" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">2</button>
+              <button type="button" data-snap-target="autoDistance" data-snap-val="3" class="snap-preset-btn py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700/50 transition">3</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load / Export JSON Modal -->
+  <div id="json-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-2xl flex flex-col max-h-[85vh] overflow-hidden border border-slate-700/70">
+      <div class="px-5 py-3.5 border-b border-slate-700/50 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-100">Model JSON</h2>
+          <p class="text-[11px] text-slate-400">Copy your edited layout or paste a new model JSON to render.</p>
+        </div>
+        <button id="btn-close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60 transition">&times;</button>
+      </div>
+
+      <div class="p-4 flex-1 flex flex-col min-h-0 space-y-2">
+        <textarea id="json-input" spellcheck="false" class="flex-1 min-h-[280px] w-full p-3 rounded-xl bg-slate-950/90 border border-slate-700/80 focus:border-sky-400 outline-none font-mono text-xs text-slate-200 custom-scroll resize-none"></textarea>
+        <div id="json-error" class="hidden text-xs text-rose-400 font-mono px-2"></div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-700/50 flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <button id="btn-format-json" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">Format</button>
+          <button id="btn-copy-json" class="px-3 py-1.5 rounded-lg text-xs font-medium text-sky-300 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 transition">Copy JSON</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-json" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition">Cancel</button>
+          <button id="btn-apply-json" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition shadow-sm">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900/95 border border-slate-700/80 text-xs font-medium text-slate-100 shadow-2xl opacity-0 pointer-events-none transition-all duration-200 translate-y-2">
+    Notification
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+    // Visible error reporter
+    const errorBanner = document.getElementById('error-banner');
+    const errorMessage = document.getElementById('error-message');
+    document.getElementById('error-close').addEventListener('click', () => {
+      errorBanner.classList.add('hidden');
+    });
+
+    function showError(err) {
+      const text = err && err.stack ? err.stack : String(err);
+      errorMessage.textContent = text;
+      errorBanner.classList.remove('hidden');
+      console.error(err);
+    }
+
+    window.addEventListener('error', (event) => {
+      showError(event.error || event.message);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      showError(event.reason);
+    });
+
+    // Pre-loaded model JSON
+    const DEFAULT_MODEL_DATA = {
+      "id": "cube",
+      "hasModel": false,
+      "instructions": {
+        "0": { "comment": "Default Cube", "shape": [10, 10, 10], "position": { "x": 0, "y": 5, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "texture": "default" }
+      },
+      "model": "cube.gltf",
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    };
+
+    const TEXTURE_PALETTE = [
+      '#4f86c6', '#5aa48c', '#c88a55', '#8d72c9',
+      '#6b9e78', '#c96a78', '#5c9ead', '#b89f5d', '#7a8ca3'
+    ];
+
+    // App state
+    let scene, camera, renderer, orbitControls, transformControls;
+    let modelGroup, gridHelper, axesHelper;
+    let raycaster, pointer;
+    let boxMeshes = [];
+    let meshById = new Map();
+    let textureColorMap = new Map();
+    let currentModelData = structuredClone(DEFAULT_MODEL_DATA);
+
+    let selectedId = null;
+    let hoveredId = null;
+    let isWireframe = false;
+    let isGridVisible = true;
+    let isSnapEnabled = false;
+    let isAutoSnapEnabled = false;
+    let snapSettings = { move: 0.5, rotate: 15, scale: 0.25, autoDistance: 1.5 };
+    let transformMode = 'view'; // 'view' | 'translate' | 'rotate' | 'scale'
+    let isDraggingGizmo = false;
+    let isApplyingAutoSnap = false;
+    let snappedNeighborMeshes = new Set();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    // WASD camera movement state
+    const moveKeys = { w: false, a: false, s: false, d: false };
+    let moveSpeed = 25;
+    let lastFrameTime = performance.now();
+
+    // First-person look-around state (rotates in place instead of orbiting a far target)
+    let isFirstPersonLook = true;
+    let isLooking = false;
+    let lastLookPos = { x: 0, y: 0 };
+    const camEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+    // Undo & one-direction scaling state
+    const undoStack = [];
+    const MAX_UNDO = 50;
+    let dragStartState = null;
+    let scaleAnchorMode = 'center';
+    let scaleAnchorDir = { x: 1, y: 1, z: 1 };
+    let activeScaleDir = null;
+
+    // DOM element references
+    const container = document.getElementById('canvas-container');
+    const modelIdBadge = document.getElementById('model-id-badge');
+    const instructionCountEl = document.getElementById('instruction-count');
+    const sidebarCountEl = document.getElementById('sidebar-count');
+    const instructionsListEl = document.getElementById('instructions-list');
+    const sidebarEl = document.getElementById('instructions-sidebar');
+    const inspectorEl = document.getElementById('inspector-panel');
+    const tooltipEl = document.getElementById('hover-tooltip');
+    const undoBtn = document.getElementById('btn-undo');
+    const snapActiveBadgeEl = document.getElementById('snap-active-badge');
+    const jsonModalEl = document.getElementById('json-modal');
+    const jsonInputEl = document.getElementById('json-input');
+    const jsonErrorEl = document.getElementById('json-error');
+    const toastEl = document.getElementById('toast');
+    let toastTimeout = null;
+
+    function round2(val) {
+      return Math.round(Number(val) * 100) / 100;
+    }
+
+    function degToRad(deg) {
+      return (Number(deg) * Math.PI) / 180;
+    }
+
+    function radToDeg(rad) {
+      return (Number(rad) * 180) / Math.PI;
+    }
+
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    function updateRotateSpeed() {
+      if (!orbitControls) return;
+      // Scale rotation sensitivity smoothly with movement speed (1.0 at default speed 25)
+      orbitControls.rotateSpeed = Math.max(0.15, Math.min(2.0, moveSpeed / 25));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getColorForTexture(texName) {
+      const key = String(texName || 'default');
+      if (!textureColorMap.has(key)) {
+        const idx = textureColorMap.size % TEXTURE_PALETTE.length;
+        textureColorMap.set(key, TEXTURE_PALETTE[idx]);
+      }
+      return textureColorMap.get(key);
+    }
+
+    function initScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0f17);
+      scene.fog = new THREE.FogExp2(0x0b0f17, 0.0028);
+
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(45, 35, 65);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.72);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.55);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      dirLight.position.set(50, 80, 45);
+      scene.add(dirLight);
+
+      const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.4);
+      fillLight.position.set(-45, 25, -40);
+      scene.add(fillLight);
+
+      // Grid & Axes
+      gridHelper = new THREE.GridHelper(120, 60, 0x38bdf8, 0x1e293b);
+      gridHelper.position.y = 0;
+      scene.add(gridHelper);
+
+      axesHelper = new THREE.AxesHelper(14);
+      axesHelper.position.set(0, 0.02, 0);
+      scene.add(axesHelper);
+
+      // OrbitControls (used mainly for panning/reset compatibility; rotation is handled in-place)
+      orbitControls = new OrbitControls(camera, renderer.domElement);
+      orbitControls.enableDamping = true;
+      orbitControls.dampingFactor = 0.07;
+      orbitControls.enableZoom = false; // Scroll wheel adjusts WASD movement speed
+      orbitControls.enableRotate = false; // Use in-place first-person look instead of orbiting
+      updateRotateSpeed();
+      orbitControls.target.set(0, 4, 15);
+      orbitControls.update();
+
+      // TransformControls (Three.js v0.160.0: add directly to scene)
+      transformControls = new TransformControls(camera, renderer.domElement);
+      transformControls.setSize(0.85);
+      transformControls.addEventListener('dragging-changed', (event) => {
+        isDraggingGizmo = event.value;
+        orbitControls.enabled = !event.value;
+        if (event.value) {
+          pushUndoSnapshot();
+          if (selectedId !== null && meshById.has(selectedId)) {
+            const m = meshById.get(selectedId);
+            const inst = currentModelData.instructions[selectedId];
+            const baseShape = Array.isArray(inst?.shape) ? inst.shape : [1, 1, 1];
+            dragStartState = {
+              pos: m.position.clone(),
+              scale: m.scale.clone(),
+              shape: [
+                Math.max(0.1, Number(baseShape[0]) || 1),
+                Math.max(0.1, Number(baseShape[1]) || 1),
+                Math.max(0.1, Number(baseShape[2]) || 1),
+              ],
+            };
+
+            // Auto-detect which direction to scale based on which side of the gizmo was grabbed
+            activeScaleDir = null;
+            if (transformMode === 'scale' && transformControls.axis) {
+              const axisStr = transformControls.axis.toLowerCase();
+              const dir = { ...scaleAnchorDir };
+              if (axisStr === 'x' || axisStr === 'y' || axisStr === 'z') {
+                const planeNormal = new THREE.Vector3();
+                camera.getWorldDirection(planeNormal);
+                const dragPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(planeNormal, m.position);
+                const hitPoint = new THREE.Vector3();
+                raycaster.setFromCamera(pointer, camera);
+                if (raycaster.ray.intersectPlane(dragPlane, hitPoint)) {
+                  const localHit = m.worldToLocal(hitPoint.clone());
+                  const sign = localHit[axisStr] >= 0 ? 1 : -1;
+                  dir[axisStr] = sign;
+                  activeScaleDir = dir;
+                }
+              }
+            }
+          }
+        } else {
+          dragStartState = null;
+          activeScaleDir = null;
+          bakeActiveMeshScale();
+          clearSnapHighlights();
+        }
+      });
+      transformControls.addEventListener('objectChange', onGizmoObjectChange);
+      transformControls.addEventListener('mouseUp', () => {
+        dragStartState = null;
+        activeScaleDir = null;
+        bakeActiveMeshScale();
+        clearSnapHighlights();
+      });
+      scene.add(transformControls);
+
+      // Model group
+      modelGroup = new THREE.Group();
+      scene.add(modelGroup);
+
+      // Picking
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      renderer.domElement.addEventListener('pointerdown', onPointerDown);
+      renderer.domElement.addEventListener('pointerup', onPointerUp);
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('wheel', onWheelSpeed, { passive: false });
+      window.addEventListener('resize', onWindowResize);
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+    }
+
+    function onWheelSpeed(e) {
+      if (!isFirstPersonLook) return; // Let OrbitControls handle zooming in Orbit mode
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      moveSpeed = Math.max(2, Math.min(200, Math.round(moveSpeed * factor * 10) / 10));
+      updateRotateSpeed();
+      showToast(`Move speed: ${moveSpeed} (Look: ${orbitControls.rotateSpeed.toFixed(2)}x)`);
+    }
+
+    function onKeyUp(e) {
+      const key = e.key.toLowerCase();
+      if (key in moveKeys) {
+        moveKeys[key] = false;
+      }
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function onKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+          e.preventDefault();
+          undoLastAction();
+          return;
+        }
+      }
+
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        return;
+      }
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedId !== null) {
+          e.preventDefault();
+          deleteSelectedInstruction();
+        }
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key in moveKeys) {
+        moveKeys[key] = true;
+      } else if (key === '1') setTransformMode('view');
+      else if (key === '2') setTransformMode('translate');
+      else if (key === '3') setTransformMode('rotate');
+      else if (key === '4') setTransformMode('scale');
+    }
+
+    function updateUndoButton() {
+      if (undoBtn) {
+        undoBtn.disabled = undoStack.length === 0;
+      }
+    }
+
+    function pushUndoSnapshot() {
+      undoStack.push({
+        data: structuredClone(currentModelData),
+        selectedId,
+      });
+      if (undoStack.length > MAX_UNDO) {
+        undoStack.shift();
+      }
+      updateUndoButton();
+    }
+
+    function undoLastAction() {
+      if (undoStack.length === 0) return;
+      const snap = undoStack.pop();
+      updateUndoButton();
+      renderModelData(snap.data, { preserveCamera: true });
+      if (snap.selectedId && meshById.has(snap.selectedId)) {
+        selectInstruction(snap.selectedId);
+      }
+      showToast('Undid last change');
+    }
+
+    function rebuildMeshGeometry(mesh, w, h, d) {
+      const rw = round2(Math.max(0.1, Number(w) || 0.1));
+      const rh = round2(Math.max(0.1, Number(h) || 0.1));
+      const rd = round2(Math.max(0.1, Number(d) || 0.1));
+
+      if (mesh.geometry) mesh.geometry.dispose();
+      mesh.geometry = new THREE.BoxGeometry(rw, rh, rd);
+      mesh.scale.set(1, 1, 1);
+
+      if (mesh.userData.edgeLines) {
+        if (mesh.userData.edgeLines.geometry) mesh.userData.edgeLines.geometry.dispose();
+        mesh.userData.edgeLines.geometry = new THREE.EdgesGeometry(mesh.geometry);
+      }
+      return [rw, rh, rd];
+    }
+
+    function createInstructionMesh(id, inst) {
+      const shape = Array.isArray(inst.shape) ? inst.shape : [4, 2, 4];
+      const w = Math.max(0.1, Number(shape[0]) || 1);
+      const h = Math.max(0.1, Number(shape[1]) || 1);
+      const d = Math.max(0.1, Number(shape[2]) || 1);
+
+      const pos = inst.position || { x: 0, y: 0, z: 0 };
+      const rot = inst.rotation || { x: 0, y: 0, z: 0 };
+      const texName = inst.texture || 'default';
+      const baseColorHex = getColorForTexture(texName);
+
+      const geometry = new THREE.BoxGeometry(w, h, d);
+      const material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(baseColorHex),
+        roughness: 0.58,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.92,
+        wireframe: isWireframe,
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(Number(pos.x) || 0, Number(pos.y) || 0, Number(pos.z) || 0);
+      mesh.rotation.set(Number(rot.x) || 0, Number(rot.y) || 0, Number(rot.z) || 0);
+
+      const edgesGeo = new THREE.EdgesGeometry(geometry);
+      const edgesMat = new THREE.LineBasicMaterial({
+        color: 0xe2e8f0,
+        transparent: true,
+        opacity: 0.35,
+      });
+      const edgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
+      mesh.add(edgeLines);
+
+      mesh.userData = {
+        id,
+        instruction: inst,
+        baseColor: new THREE.Color(baseColorHex),
+        edgeLines,
+      };
+
+      modelGroup.add(mesh);
+      boxMeshes.push(mesh);
+      meshById.set(id, mesh);
+      return mesh;
+    }
+
+    function renderModelData(data, options = {}) {
+      if (!data || typeof data !== 'object' || !data.instructions || typeof data.instructions !== 'object') {
+        throw new Error('JSON must contain an "instructions" object.');
+      }
+
+      // Clear previous meshes
+      transformControls.detach();
+      while (modelGroup.children.length > 0) {
+        const child = modelGroup.children[0];
+        modelGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+        if (child.children) {
+          child.children.forEach((sub) => {
+            if (sub.geometry) sub.geometry.dispose();
+            if (sub.material) sub.material.dispose();
+          });
+        }
+      }
+
+      boxMeshes = [];
+      meshById.clear();
+      selectedId = null;
+      hoveredId = null;
+      currentModelData = data;
+
+      const rootPos = data.position || { x: 0, y: 0, z: 0 };
+      const rootRot = data.rotation || { x: 0, y: 0, z: 0 };
+      modelGroup.position.set(Number(rootPos.x) || 0, Number(rootPos.y) || 0, Number(rootPos.z) || 0);
+      modelGroup.rotation.set(Number(rootRot.x) || 0, Number(rootRot.y) || 0, Number(rootRot.z) || 0);
+
+      Object.entries(data.instructions).forEach(([id, inst]) => {
+        createInstructionMesh(id, inst);
+      });
+
+      modelIdBadge.textContent = data.id || 'unnamed';
+      refreshSidebarAndCounts();
+      inspectorEl.classList.add('opacity-0', 'translate-x-4', 'pointer-events-none');
+      if (!options.preserveCamera) {
+        resetCameraView();
+      }
+    }
+
+    function resetCameraView() {
+      camera.position.set(45, 35, 65);
+      orbitControls.target.set(0, 4, 15);
+      camera.lookAt(orbitControls.target);
+      orbitControls.update();
+    }
+
+    function refreshSidebarAndCounts() {
+      const entries = Object.entries(currentModelData.instructions || {});
+      instructionCountEl.textContent = entries.length;
+      sidebarCountEl.textContent = entries.length;
+      instructionsListEl.innerHTML = '';
+
+      if (entries.length === 0) {
+        instructionsListEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-8">No instructions found.</div>`;
+        return;
+      }
+
+      entries.forEach(([id, inst]) => {
+        const texColor = getColorForTexture(inst.texture || 'default');
+        const btn = document.createElement('button');
+        btn.dataset.id = id;
+        const isActive = id === selectedId;
+        btn.className = `inst-item w-full text-left px-2.5 py-2 rounded-lg border transition flex items-start gap-2.5 group ${
+          isActive
+            ? 'bg-sky-500/15 border-sky-400/50'
+            : 'border-transparent hover:bg-slate-800/70'
+        }`;
+        btn.innerHTML = `
+          <span class="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/80 shrink-0 mt-0.5 group-hover:border-sky-500/50">#${escapeHtml(id)}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-medium text-slate-200 truncate">${escapeHtml(inst.comment || 'Untitled')}</div>
+            <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400 font-mono">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${texColor}"></span>
+              <span class="truncate">${escapeHtml(inst.texture || 'default')}</span>
+            </div>
+          </div>
+        `;
+        btn.addEventListener('click', () => selectInstruction(id));
+        instructionsListEl.appendChild(btn);
+      });
+    }
+
+    function setTransformMode(mode) {
+      transformMode = mode;
+      document.querySelectorAll('.transform-mode-btn').forEach((btn) => {
+        const active = btn.dataset.mode === mode;
+        btn.classList.toggle('text-sky-300', active);
+        btn.classList.toggle('bg-sky-500/20', active);
+        btn.classList.toggle('border-sky-400/40', active);
+        btn.classList.toggle('text-slate-300', !active);
+        btn.classList.toggle('border-transparent', !active);
+      });
+
+      if (mode === 'view' || selectedId === null || !meshById.has(selectedId)) {
+        transformControls.detach();
+      } else {
+        transformControls.setMode(mode);
+        transformControls.attach(meshById.get(selectedId));
+      }
+    }
+
+    function selectInstruction(id) {
+      if (selectedId !== null && meshById.has(selectedId)) {
+        const prev = meshById.get(selectedId);
+        prev.material.emissive.setHex(0x000000);
+        prev.material.emissiveIntensity = 0;
+        prev.userData.edgeLines.material.color.setHex(0xe2e8f0);
+        prev.userData.edgeLines.material.opacity = 0.35;
+      }
+
+      selectedId = id;
+
+      document.querySelectorAll('.inst-item').forEach((el) => {
+        const match = el.dataset.id === id;
+        el.classList.toggle('bg-sky-500/15', match);
+        el.classList.toggle('border-sky-400/50', match);
+        el.classList.toggle('border-transparent', !match);
+        if (match) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+
+      if (id === null || !meshById.has(id)) {
+        transformControls.detach();
+        inspectorEl.classList.add('opacity-0', 'translate-x-4', 'pointer-events-none');
+        return;
+      }
+
+      const mesh = meshById.get(id);
+      const inst = currentModelData.instructions[id];
+
+      mesh.material.emissive.setHex(0x38bdf8);
+      mesh.material.emissiveIntensity = 0.38;
+      mesh.userData.edgeLines.material.color.setHex(0x7dd3fc);
+      mesh.userData.edgeLines.material.opacity = 1.0;
+
+      if (transformMode !== 'view') {
+        transformControls.setMode(transformMode);
+        transformControls.attach(mesh);
+      } else {
+        transformControls.detach();
+      }
+
+      document.getElementById('insp-id').textContent = `#${id}`;
+      syncInspectorInputs(inst);
+      inspectorEl.classList.remove('opacity-0', 'translate-x-4', 'pointer-events-none');
+    }
+
+    function syncInspectorInputs(inst, shapeOverride) {
+      const shape = shapeOverride || (Array.isArray(inst.shape) ? inst.shape : [1, 1, 1]);
+      const pos = inst.position || { x: 0, y: 0, z: 0 };
+      const rot = inst.rotation || { x: 0, y: 0, z: 0 };
+
+      const setIfUnfocused = (id, val) => {
+        const el = document.getElementById(id);
+        if (document.activeElement !== el) el.value = val;
+      };
+
+      setIfUnfocused('insp-comment', inst.comment || '');
+      setIfUnfocused('insp-texture', inst.texture || 'default');
+      document.getElementById('insp-texture-swatch').style.backgroundColor = getColorForTexture(inst.texture || 'default');
+
+      setIfUnfocused('insp-shape-x', round2(shape[0] ?? 1));
+      setIfUnfocused('insp-shape-y', round2(shape[1] ?? 1));
+      setIfUnfocused('insp-shape-z', round2(shape[2] ?? 1));
+
+      setIfUnfocused('insp-pos-x', round2(pos.x ?? 0));
+      setIfUnfocused('insp-pos-y', round2(pos.y ?? 0));
+      setIfUnfocused('insp-pos-z', round2(pos.z ?? 0));
+
+      setIfUnfocused('insp-rot-x', round2(radToDeg(rot.x ?? 0)));
+      setIfUnfocused('insp-rot-y', round2(radToDeg(rot.y ?? 0)));
+      setIfUnfocused('insp-rot-z', round2(radToDeg(rot.z ?? 0)));
+    }
+
+    function clearSnapHighlights() {
+      snappedNeighborMeshes.forEach((m) => {
+        if (m.userData && m.userData.edgeLines && m.userData.id !== selectedId) {
+          m.userData.edgeLines.material.color.setHex(0xe2e8f0);
+          m.userData.edgeLines.material.opacity = m.userData.id === hoveredId ? 0.72 : 0.35;
+        }
+      });
+      snappedNeighborMeshes.clear();
+      if (snapActiveBadgeEl) {
+        snapActiveBadgeEl.classList.add('hidden');
+        snapActiveBadgeEl.textContent = '';
+      }
+    }
+
+    function applyAutoSnap(activeMesh) {
+      clearSnapHighlights();
+      if (!isAutoSnapEnabled || !isDraggingGizmo || !activeMesh) return;
+      if (transformMode !== 'translate' && transformMode !== 'scale') return;
+
+      const threshold = Math.max(0.05, Number(snapSettings.autoDistance) || 1.5);
+      const others = boxMeshes.filter((m) => m !== activeMesh);
+      if (others.length === 0) return;
+
+      activeMesh.updateMatrixWorld(true);
+      const activeBox = new THREE.Box3().setFromObject(activeMesh);
+      const activeCenter = new THREE.Vector3();
+      activeBox.getCenter(activeCenter);
+
+      const otherBoxes = others.map((m) => {
+        m.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(m);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        return { mesh: m, box, center };
+      });
+
+      const snappedAxes = [];
+      const highlighted = new Set();
+
+      if (transformMode === 'translate') {
+        ['x', 'y', 'z'].forEach((axis) => {
+          const aMin = activeBox.min[axis];
+          const aMax = activeBox.max[axis];
+          const aCenter = activeCenter[axis];
+          let bestDelta = null;
+          let bestDist = threshold;
+          let bestMesh = null;
+
+          otherBoxes.forEach(({ mesh, box, center }) => {
+            const candidates = [
+              box.max[axis] - aMin,
+              box.min[axis] - aMax,
+              box.min[axis] - aMin,
+              box.max[axis] - aMax,
+              center[axis] - aCenter,
+            ];
+            for (const delta of candidates) {
+              const dist = Math.abs(delta);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestDelta = delta;
+                bestMesh = mesh;
+              }
+            }
+          });
+
+          if (bestDelta !== null) {
+            activeMesh.position[axis] += bestDelta;
+            snappedAxes.push(axis.toUpperCase());
+            if (bestMesh) highlighted.add(bestMesh);
+          }
+        });
+      } else if (transformMode === 'scale') {
+        const inst = currentModelData.instructions[activeMesh.userData.id];
+        const baseShape = Array.isArray(inst?.shape) ? inst.shape : [1, 1, 1];
+        const shapeMap = {
+          x: Math.max(0.1, Number(baseShape[0]) || 1),
+          y: Math.max(0.1, Number(baseShape[1]) || 1),
+          z: Math.max(0.1, Number(baseShape[2]) || 1),
+        };
+
+        ['x', 'y', 'z'].forEach((axis) => {
+          const aMin = activeBox.min[axis];
+          const aMax = activeBox.max[axis];
+          const currentSize = aMax - aMin;
+          if (currentSize <= 0.05) return;
+
+          // Only snap the moving edge when scaling in one direction so the anchored edge doesn't block it
+          const scaleDir = activeScaleDir || (scaleAnchorMode === 'anchor' ? scaleAnchorDir : null);
+          const checkMin = !scaleDir || scaleDir[axis] === -1;
+          const checkMax = !scaleDir || scaleDir[axis] === 1;
+
+          let best = null;
+          let bestDist = threshold;
+
+          otherBoxes.forEach(({ mesh, box }) => {
+            const edgeTargets = [box.min[axis], box.max[axis]];
+            edgeTargets.forEach((targetVal) => {
+              if (checkMin) {
+                const distMin = Math.abs(targetVal - aMin);
+                if (distMin < bestDist) {
+                  bestDist = distMin;
+                  best = { side: 'min', targetVal, mesh };
+                }
+              }
+              if (checkMax) {
+                const distMax = Math.abs(targetVal - aMax);
+                if (distMax < bestDist) {
+                  bestDist = distMax;
+                  best = { side: 'max', targetVal, mesh };
+                }
+              }
+            });
+          });
+
+          if (best) {
+            const newMin = best.side === 'min' ? best.targetVal : aMin;
+            const newMax = best.side === 'max' ? best.targetVal : aMax;
+            const newSize = newMax - newMin;
+            if (newSize >= 0.1) {
+              const sign = activeMesh.scale[axis] < 0 ? -1 : 1;
+              activeMesh.scale[axis] = sign * (newSize / shapeMap[axis]);
+              activeMesh.position[axis] = (newMin + newMax) * 0.5;
+              snappedAxes.push(axis.toUpperCase());
+              highlighted.add(best.mesh);
+            }
+          }
+        });
+      }
+
+      if (snappedAxes.length > 0) {
+        activeMesh.updateMatrixWorld(true);
+        highlighted.forEach((m) => {
+          if (m.userData && m.userData.edgeLines) {
+            m.userData.edgeLines.material.color.setHex(0x22d3ee);
+            m.userData.edgeLines.material.opacity = 1.0;
+            snappedNeighborMeshes.add(m);
+          }
+        });
+        if (snapActiveBadgeEl) {
+          snapActiveBadgeEl.textContent = `Snapped ${snappedAxes.join('/')}`;
+          snapActiveBadgeEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    function bakeActiveMeshScale() {
+      if (selectedId === null || !meshById.has(selectedId)) return;
+      const mesh = meshById.get(selectedId);
+      const inst = currentModelData.instructions[selectedId];
+      if (!inst) return;
+
+      if (mesh.scale.x !== 1 || mesh.scale.y !== 1 || mesh.scale.z !== 1) {
+        const baseShape = Array.isArray(inst.shape) ? inst.shape : [1, 1, 1];
+        const newW = (Number(baseShape[0]) || 1) * Math.abs(mesh.scale.x);
+        const newH = (Number(baseShape[1]) || 1) * Math.abs(mesh.scale.y);
+        const newD = (Number(baseShape[2]) || 1) * Math.abs(mesh.scale.z);
+        inst.shape = rebuildMeshGeometry(mesh, newW, newH, newD);
+      }
+
+      inst.position = {
+        x: round2(mesh.position.x),
+        y: round2(mesh.position.y),
+        z: round2(mesh.position.z),
+      };
+      syncInspectorInputs(inst, inst.shape);
+    }
+
+    function onGizmoObjectChange() {
+      if (isApplyingAutoSnap) return;
+      if (selectedId === null || !meshById.has(selectedId)) return;
+      const mesh = meshById.get(selectedId);
+      const inst = currentModelData.instructions[selectedId];
+      if (!inst) return;
+
+      // One-direction anchored scaling during Scale gizmo drag (auto-detected from grabbed side or Anchor toggle)
+      if (transformMode === 'scale' && dragStartState && (scaleAnchorMode === 'anchor' || activeScaleDir)) {
+        const dir = activeScaleDir || scaleAnchorDir;
+        ['x', 'y', 'z'].forEach((axis, idx) => {
+          const baseDim = dragStartState.shape[idx];
+          const oldSize = baseDim * Math.abs(dragStartState.scale[axis]);
+          const newSize = baseDim * Math.abs(mesh.scale[axis]);
+          const deltaSize = newSize - oldSize;
+          if (Math.abs(deltaSize) > 1e-5) {
+            const localShift = new THREE.Vector3();
+            localShift[axis] = (deltaSize * 0.5) * dir[axis];
+            localShift.applyEuler(mesh.rotation);
+            mesh.position.copy(dragStartState.pos).add(localShift);
+          }
+        });
+      }
+
+      if (isAutoSnapEnabled && (transformMode === 'translate' || transformMode === 'scale')) {
+        isApplyingAutoSnap = true;
+        try {
+          applyAutoSnap(mesh);
+        } finally {
+          isApplyingAutoSnap = false;
+        }
+      }
+
+      inst.position = {
+        x: round2(mesh.position.x),
+        y: round2(mesh.position.y),
+        z: round2(mesh.position.z),
+      };
+      inst.rotation = {
+        x: round2(mesh.rotation.x),
+        y: round2(mesh.rotation.y),
+        z: round2(mesh.rotation.z),
+      };
+
+      const baseShape = Array.isArray(inst.shape) ? inst.shape : [1, 1, 1];
+      const liveShape = [
+        round2(Math.max(0.1, (Number(baseShape[0]) || 1) * Math.abs(mesh.scale.x))),
+        round2(Math.max(0.1, (Number(baseShape[1]) || 1) * Math.abs(mesh.scale.y))),
+        round2(Math.max(0.1, (Number(baseShape[2]) || 1) * Math.abs(mesh.scale.z))),
+      ];
+      syncInspectorInputs(inst, liveShape);
+    }
+
+    function onPointerDown(e) {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+      // Left or right drag looks around in place when in First-Person Look mode
+      if (isFirstPersonLook && !isDraggingGizmo && (e.button === 0 || e.button === 2)) {
+        isLooking = true;
+        lastLookPos.x = e.clientX;
+        lastLookPos.y = e.clientY;
+      }
+    }
+
+    function onPointerUp(e) {
+      isLooking = false;
+      if (isDraggingGizmo) return;
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 5) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(boxMeshes, false);
+
+      if (intersects.length > 0) {
+        selectInstruction(intersects[0].object.userData.id);
+      } else {
+        selectInstruction(null);
+      }
+    }
+
+    function onPointerMove(e) {
+      if (isDraggingGizmo) {
+        isLooking = false;
+        tooltipEl.classList.add('opacity-0');
+        return;
+      }
+
+      if (isLooking && isFirstPersonLook) {
+        const dx = e.clientX - lastLookPos.x;
+        const dy = e.clientY - lastLookPos.y;
+        lastLookPos.x = e.clientX;
+        lastLookPos.y = e.clientY;
+
+        const sensitivity = 0.003 * orbitControls.rotateSpeed;
+        camEuler.setFromQuaternion(camera.quaternion, 'YXZ');
+        camEuler.y -= dx * sensitivity;
+        camEuler.x -= dy * sensitivity;
+        camEuler.x = Math.max(-Math.PI * 0.49, Math.min(Math.PI * 0.49, camEuler.x));
+        camera.quaternion.setFromEuler(camEuler);
+
+        // Keep orbitControls.target directly in front of the camera so panning/resets stay synced
+        const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        orbitControls.target.copy(camera.position).add(lookDir.multiplyScalar(10));
+        tooltipEl.classList.add('opacity-0');
+        return;
+      }
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(boxMeshes, false);
+
+      if (hoveredId !== null && hoveredId !== selectedId && meshById.has(hoveredId)) {
+        const prev = meshById.get(hoveredId);
+        prev.material.emissive.setHex(0x000000);
+        prev.material.emissiveIntensity = 0;
+        prev.userData.edgeLines.material.opacity = 0.35;
+      }
+
+      if (intersects.length > 0) {
+        const hit = intersects[0].object;
+        hoveredId = hit.userData.id;
+        renderer.domElement.style.cursor = 'pointer';
+
+        if (hoveredId !== selectedId) {
+          hit.material.emissive.setHex(0x94a3b8);
+          hit.material.emissiveIntensity = 0.18;
+          hit.userData.edgeLines.material.opacity = 0.72;
+        }
+
+        document.getElementById('tooltip-id').textContent = `#${hoveredId}`;
+        document.getElementById('tooltip-comment').textContent = hit.userData.instruction.comment || 'Untitled';
+        tooltipEl.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 240)}px`;
+        tooltipEl.style.top = `${Math.max(e.clientY - 34, 12)}px`;
+        tooltipEl.classList.remove('opacity-0');
+      } else {
+        hoveredId = null;
+        renderer.domElement.style.cursor = 'grab';
+        tooltipEl.classList.add('opacity-0');
+      }
+    }
+
+    function getNextInstructionId() {
+      const nums = Object.keys(currentModelData.instructions || {})
+        .map((k) => parseInt(k, 10))
+        .filter((n) => !Number.isNaN(n));
+      return nums.length > 0 ? String(Math.max(...nums) + 1) : '0';
+    }
+
+    function parseAndNormalizeInstructions(rawText) {
+      const match = /"instructions"\s*:\s*\{/.exec(rawText);
+      if (!match) {
+        return { data: JSON.parse(rawText), fixedDuplicates: 0, fixedGaps: false };
+      }
+
+      const objStart = match.index + match[0].length - 1;
+      let i = objStart + 1;
+      let depth = 1;
+      let inString = false;
+      let escaped = false;
+
+      const entries = [];
+      let keyStart = -1;
+      let currentKey = null;
+      let valStart = -1;
+      let state = 'SEEK_KEY'; // 'SEEK_KEY' | 'IN_KEY' | 'SEEK_COLON' | 'SEEK_VAL' | 'IN_VAL'
+
+      while (i < rawText.length && depth > 0) {
+        const ch = rawText[i];
+
+        if (inString) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch === '\\') {
+            escaped = true;
+          } else if (ch === '"') {
+            inString = false;
+            if (state === 'IN_KEY') {
+              currentKey = JSON.parse(rawText.slice(keyStart, i + 1));
+              state = 'SEEK_COLON';
+            }
+          }
+          i++;
+          continue;
+        }
+
+        if (ch === '"') {
+          inString = true;
+          if (depth === 1 && state === 'SEEK_KEY') {
+            keyStart = i;
+            state = 'IN_KEY';
+          } else if (depth === 1 && state === 'SEEK_VAL') {
+            valStart = i;
+            state = 'IN_VAL';
+          }
+          i++;
+          continue;
+        }
+
+        if (depth === 1) {
+          if (state === 'SEEK_COLON' && ch === ':') {
+            state = 'SEEK_VAL';
+            i++;
+            continue;
+          }
+          if (state === 'SEEK_VAL' && !/\s/.test(ch)) {
+            valStart = i;
+            state = 'IN_VAL';
+          }
+        }
+
+        if (ch === '{' || ch === '[') {
+          depth++;
+        } else if (ch === '}' || ch === ']') {
+          depth--;
+          if (depth === 0) {
+            if (state === 'IN_VAL' && currentKey !== null) {
+              entries.push({ key: currentKey, rawVal: rawText.slice(valStart, i).trim() });
+            }
+            break;
+          }
+        } else if (ch === ',' && depth === 1 && state === 'IN_VAL') {
+          entries.push({ key: currentKey, rawVal: rawText.slice(valStart, i).trim() });
+          currentKey = null;
+          state = 'SEEK_KEY';
+        }
+
+        i++;
+      }
+
+      const objEnd = i; // index of closing '}' for "instructions"
+
+      // Detect duplicates and assign unique numeric keys sequentially
+      const seen = new Set();
+      let fixedDuplicates = 0;
+      let fixedGaps = false;
+
+      const parsedEntries = entries.map((entry, idx) => {
+        const numKey = parseInt(entry.key, 10);
+        const isValidNum = !Number.isNaN(numKey) && String(numKey) === entry.key.trim();
+        if (!isValidNum || seen.has(numKey)) {
+          fixedDuplicates++;
+        } else {
+          seen.add(numKey);
+        }
+        return {
+          origKey: entry.key,
+          numKey: isValidNum ? numKey : Number.MAX_SAFE_INTEGER,
+          origIndex: idx,
+          val: JSON.parse(entry.rawVal),
+        };
+      });
+
+      // Sort by numeric key, keeping original order for duplicates
+      parsedEntries.sort((a, b) => (a.numKey !== b.numKey ? a.numKey - b.numKey : a.origIndex - b.origIndex));
+
+      const reindexed = {};
+      parsedEntries.forEach((entry, idx) => {
+        const expectedKey = String(idx);
+        if (entry.origKey !== expectedKey) {
+          fixedGaps = true;
+        }
+        reindexed[expectedKey] = entry.val;
+      });
+
+      // Replace the raw "instructions" object with a safe placeholder so JSON.parse won't drop duplicates
+      const sanitizedText = rawText.slice(0, objStart) + '{}' + rawText.slice(objEnd + 1);
+      const data = JSON.parse(sanitizedText);
+      data.instructions = reindexed;
+
+      return { data, fixedDuplicates, fixedGaps };
+    }
+
+    function addNewBox() {
+      pushUndoSnapshot();
+      const newId = getNextInstructionId();
+      const newInst = {
+        comment: `New Box ${newId}`,
+        shape: [6, 2, 6],
+        position: { x: 0, y: 2, z: 0 },
+        rotation: { x: 0, y: 0, z: 0 },
+        texture: 'wall',
+      };
+      currentModelData.instructions[newId] = newInst;
+      createInstructionMesh(newId, newInst);
+      refreshSidebarAndCounts();
+      selectInstruction(newId);
+      if (transformMode === 'view') setTransformMode('translate');
+      showToast(`Added instruction #${newId}`);
+    }
+
+    function duplicateSelectedInstruction() {
+      if (selectedId === null || !currentModelData.instructions[selectedId]) return;
+      pushUndoSnapshot();
+      const src = currentModelData.instructions[selectedId];
+      const newId = getNextInstructionId();
+      const copy = {
+        comment: `${src.comment || 'Box'} (Copy)`,
+        shape: Array.isArray(src.shape) ? [...src.shape] : [1, 1, 1],
+        position: {
+          x: round2((src.position?.x || 0) + 2),
+          y: round2(src.position?.y || 0),
+          z: round2((src.position?.z || 0) + 2),
+        },
+        rotation: {
+          x: round2(src.rotation?.x || 0),
+          y: round2(src.rotation?.y || 0),
+          z: round2(src.rotation?.z || 0),
+        },
+        texture: src.texture || 'default',
+      };
+      currentModelData.instructions[newId] = copy;
+      createInstructionMesh(newId, copy);
+      refreshSidebarAndCounts();
+      selectInstruction(newId);
+      showToast(`Duplicated as #${newId}`);
+    }
+
+    function deleteSelectedInstruction() {
+      if (selectedId === null || !meshById.has(selectedId)) return;
+      pushUndoSnapshot();
+      const idToDelete = selectedId;
+      delete currentModelData.instructions[idToDelete];
+
+      // Reindex remaining instructions sequentially so there are no ID gaps
+      const sortedEntries = Object.entries(currentModelData.instructions)
+        .sort(([a], [b]) => Number(a) - Number(b));
+      const reindexed = {};
+      sortedEntries.forEach(([, inst], idx) => {
+        reindexed[String(idx)] = inst;
+      });
+      currentModelData.instructions = reindexed;
+
+      renderModelData(currentModelData, { preserveCamera: true });
+      showToast(`Deleted instruction #${idToDelete}`);
+    }
+
+    function bindUIEvents() {
+      // Sidebar toggle
+      const sidebarBtn = document.getElementById('btn-toggle-sidebar');
+      sidebarBtn.addEventListener('click', () => {
+        const hidden = sidebarEl.classList.toggle('opacity-0');
+        sidebarEl.classList.toggle('-translate-x-4', hidden);
+        sidebarEl.classList.toggle('pointer-events-none', hidden);
+        sidebarBtn.classList.toggle('text-sky-300', !hidden);
+        sidebarBtn.classList.toggle('bg-sky-500/15', !hidden);
+        sidebarBtn.classList.toggle('border-sky-500/30', !hidden);
+      });
+
+      // Reset camera
+      document.getElementById('btn-reset-camera').addEventListener('click', () => {
+        resetCameraView();
+        showToast('Camera reset');
+      });
+
+      // Toggle between First-Person Look and OrbitControls
+      const camModeBtn = document.getElementById('btn-toggle-cam-mode');
+      const camModeLabel = document.getElementById('cam-mode-label');
+      camModeBtn.addEventListener('click', () => {
+        isFirstPersonLook = !isFirstPersonLook;
+        isLooking = false;
+        orbitControls.enableRotate = !isFirstPersonLook;
+        orbitControls.enableZoom = !isFirstPersonLook;
+        camModeLabel.textContent = isFirstPersonLook ? 'Look' : 'Orbit';
+        camModeBtn.classList.toggle('text-violet-300', isFirstPersonLook);
+        camModeBtn.classList.toggle('bg-violet-500/15', isFirstPersonLook);
+        camModeBtn.classList.toggle('border-violet-500/30', isFirstPersonLook);
+        camModeBtn.classList.toggle('text-slate-200', !isFirstPersonLook);
+        camModeBtn.classList.toggle('border-transparent', !isFirstPersonLook);
+        showToast(isFirstPersonLook ? 'Camera: First-Person Look' : 'Camera: Orbit');
+      });
+
+      // Undo button
+      if (undoBtn) {
+        undoBtn.addEventListener('click', undoLastAction);
+      }
+
+      // One-direction scale anchor controls
+      const anchorModeBtn = document.getElementById('btn-scale-anchor-mode');
+      const anchorRow = document.getElementById('scale-anchor-row');
+      anchorModeBtn.addEventListener('click', () => {
+        scaleAnchorMode = scaleAnchorMode === 'center' ? 'anchor' : 'center';
+        const isAnchor = scaleAnchorMode === 'anchor';
+        anchorModeBtn.textContent = isAnchor ? 'Anchor' : 'Center';
+        anchorModeBtn.classList.toggle('bg-cyan-500/20', isAnchor);
+        anchorModeBtn.classList.toggle('text-cyan-300', isAnchor);
+        anchorModeBtn.classList.toggle('border-cyan-400/40', isAnchor);
+        anchorModeBtn.classList.toggle('bg-slate-800', !isAnchor);
+        anchorModeBtn.classList.toggle('text-slate-400', !isAnchor);
+        anchorModeBtn.classList.toggle('border-slate-700/70', !isAnchor);
+        anchorRow.classList.toggle('hidden', !isAnchor);
+        anchorRow.classList.toggle('grid', isAnchor);
+        showToast(isAnchor ? 'One-direction scaling ON' : 'Center scaling ON');
+      });
+
+      document.querySelectorAll('.anchor-axis-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const axis = btn.dataset.anchorAxis;
+          scaleAnchorDir[axis] = scaleAnchorDir[axis] === 1 ? -1 : 1;
+          btn.textContent = `${axis.toUpperCase()}: ${scaleAnchorDir[axis] === 1 ? '+' : '-'}`;
+        });
+      });
+
+      // Wireframe toggle
+      const wireBtn = document.getElementById('btn-toggle-wireframe');
+      wireBtn.addEventListener('click', () => {
+        isWireframe = !isWireframe;
+        boxMeshes.forEach((m) => { m.material.wireframe = isWireframe; });
+        wireBtn.classList.toggle('text-amber-300', isWireframe);
+        wireBtn.classList.toggle('bg-amber-500/15', isWireframe);
+        wireBtn.classList.toggle('border-amber-500/30', isWireframe);
+        showToast(isWireframe ? 'Wireframe ON' : 'Wireframe OFF');
+      });
+
+      // Grid toggle
+      const gridBtn = document.getElementById('btn-toggle-grid');
+      gridBtn.addEventListener('click', () => {
+        isGridVisible = !isGridVisible;
+        gridHelper.visible = isGridVisible;
+        axesHelper.visible = isGridVisible;
+        gridBtn.classList.toggle('text-sky-300', isGridVisible);
+        gridBtn.classList.toggle('bg-sky-500/15', isGridVisible);
+        gridBtn.classList.toggle('border-sky-500/30', isGridVisible);
+        showToast(isGridVisible ? 'Grid ON' : 'Grid OFF');
+      });
+
+      // Add / Duplicate / Delete
+      document.getElementById('btn-add-box').addEventListener('click', addNewBox);
+      document.getElementById('btn-duplicate').addEventListener('click', duplicateSelectedInstruction);
+      document.getElementById('btn-delete').addEventListener('click', deleteSelectedInstruction);
+
+      // Transform mode buttons
+      document.querySelectorAll('.transform-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setTransformMode(btn.dataset.mode));
+      });
+
+      // Snap toggle & adjustable snap increments
+      const snapBtn = document.getElementById('btn-toggle-snap');
+      const autoSnapBtn = document.getElementById('btn-toggle-auto-snap');
+      const snapSettingsBtn = document.getElementById('btn-snap-settings');
+      const snapPopover = document.getElementById('snap-popover');
+      const snapStatusBadge = document.getElementById('snap-status-badge');
+      const snapMoveInput = document.getElementById('snap-move-input');
+      const snapRotateInput = document.getElementById('snap-rotate-input');
+      const snapScaleInput = document.getElementById('snap-scale-input');
+      const snapAutoDistInput = document.getElementById('snap-auto-dist-input');
+
+      const updateInspectorSteps = () => {
+        const posStep = isSnapEnabled ? snapSettings.move : 0.1;
+        const rotStep = isSnapEnabled ? snapSettings.rotate : 1;
+        const shapeStep = isSnapEnabled ? snapSettings.scale : 0.1;
+
+        ['insp-pos-x', 'insp-pos-y', 'insp-pos-z'].forEach((id) => {
+          document.getElementById(id).step = posStep;
+        });
+        ['insp-rot-x', 'insp-rot-y', 'insp-rot-z'].forEach((id) => {
+          document.getElementById(id).step = rotStep;
+        });
+        ['insp-shape-x', 'insp-shape-y', 'insp-shape-z'].forEach((id) => {
+          document.getElementById(id).step = shapeStep;
+        });
+      };
+
+      const applySnapSettings = () => {
+        transformControls.setTranslationSnap(!isAutoSnapEnabled && isSnapEnabled ? snapSettings.move : null);
+        transformControls.setRotationSnap(isSnapEnabled ? degToRad(snapSettings.rotate) : null);
+        transformControls.setScaleSnap(!isAutoSnapEnabled && isSnapEnabled ? snapSettings.scale : null);
+        updateInspectorSteps();
+
+        if (isAutoSnapEnabled) {
+          snapStatusBadge.textContent = 'AUTO';
+          snapStatusBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300';
+        } else if (isSnapEnabled) {
+          snapStatusBadge.textContent = 'GRID';
+          snapStatusBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300';
+        } else {
+          snapStatusBadge.textContent = 'OFF';
+          snapStatusBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+        }
+
+        snapBtn.classList.toggle('bg-amber-500/20', isSnapEnabled);
+        snapBtn.classList.toggle('border-amber-400/40', isSnapEnabled);
+        snapBtn.classList.toggle('text-amber-300', isSnapEnabled);
+        snapBtn.classList.toggle('text-slate-400', !isSnapEnabled);
+        snapBtn.classList.toggle('border-transparent', !isSnapEnabled);
+
+        autoSnapBtn.classList.toggle('bg-cyan-500/20', isAutoSnapEnabled);
+        autoSnapBtn.classList.toggle('border-cyan-400/40', isAutoSnapEnabled);
+        autoSnapBtn.classList.toggle('text-cyan-300', isAutoSnapEnabled);
+        autoSnapBtn.classList.toggle('text-slate-400', !isAutoSnapEnabled);
+        autoSnapBtn.classList.toggle('border-transparent', !isAutoSnapEnabled);
+
+        document.querySelectorAll('.snap-preset-btn').forEach((btn) => {
+          const target = btn.dataset.snapTarget;
+          const val = parseFloat(btn.dataset.snapVal);
+          const isMatch = Math.abs(snapSettings[target] - val) < 1e-6;
+          const isAuto = target === 'autoDistance';
+          btn.classList.toggle('bg-amber-500/20', isMatch && !isAuto);
+          btn.classList.toggle('text-amber-300', isMatch && !isAuto);
+          btn.classList.toggle('border-amber-400/40', isMatch && !isAuto);
+          btn.classList.toggle('bg-cyan-500/20', isMatch && isAuto);
+          btn.classList.toggle('text-cyan-300', isMatch && isAuto);
+          btn.classList.toggle('border-cyan-400/40', isMatch && isAuto);
+          btn.classList.toggle('bg-slate-800/80', !isMatch);
+          btn.classList.toggle('text-slate-300', !isMatch);
+          btn.classList.toggle('border-slate-700/50', !isMatch);
+        });
+      };
+
+      snapBtn.addEventListener('click', () => {
+        isSnapEnabled = !isSnapEnabled;
+        if (isSnapEnabled && isAutoSnapEnabled) {
+          isAutoSnapEnabled = false;
+          clearSnapHighlights();
+        }
+        applySnapSettings();
+        showToast(
+          isSnapEnabled
+            ? `Grid Snap ON (${snapSettings.move} / ${snapSettings.rotate}° / ${snapSettings.scale})`
+            : 'Grid Snap OFF'
+        );
+      });
+
+      autoSnapBtn.addEventListener('click', () => {
+        isAutoSnapEnabled = !isAutoSnapEnabled;
+        if (isAutoSnapEnabled) {
+          isSnapEnabled = false;
+        } else {
+          clearSnapHighlights();
+        }
+        applySnapSettings();
+        showToast(
+          isAutoSnapEnabled
+            ? `Auto Snap ON (${snapSettings.autoDistance} units)`
+            : 'Auto Snap OFF'
+        );
+      });
+
+      snapSettingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = snapPopover.classList.toggle('hidden');
+        snapSettingsBtn.classList.toggle('text-amber-300', !isHidden);
+        snapSettingsBtn.classList.toggle('bg-slate-700/60', !isHidden);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!snapPopover.contains(e.target) && !snapSettingsBtn.contains(e.target)) {
+          snapPopover.classList.add('hidden');
+          snapSettingsBtn.classList.remove('text-amber-300', 'bg-slate-700/60');
+        }
+      });
+
+      snapMoveInput.addEventListener('input', () => {
+        const val = parseFloat(snapMoveInput.value);
+        if (!Number.isNaN(val) && val > 0) {
+          snapSettings.move = val;
+          applySnapSettings();
+        }
+      });
+
+      snapRotateInput.addEventListener('input', () => {
+        const val = parseFloat(snapRotateInput.value);
+        if (!Number.isNaN(val) && val > 0) {
+          snapSettings.rotate = val;
+          applySnapSettings();
+        }
+      });
+
+      snapScaleInput.addEventListener('input', () => {
+        const val = parseFloat(snapScaleInput.value);
+        if (!Number.isNaN(val) && val > 0) {
+          snapSettings.scale = val;
+          applySnapSettings();
+        }
+      });
+
+      snapAutoDistInput.addEventListener('input', () => {
+        const val = parseFloat(snapAutoDistInput.value);
+        if (!Number.isNaN(val) && val > 0) {
+          snapSettings.autoDistance = val;
+          applySnapSettings();
+        }
+      });
+
+      document.querySelectorAll('.snap-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.snapTarget;
+          const val = parseFloat(btn.dataset.snapVal);
+          snapSettings[target] = val;
+          if (target === 'move') snapMoveInput.value = val;
+          if (target === 'rotate') snapRotateInput.value = val;
+          if (target === 'scale') snapScaleInput.value = val;
+          if (target === 'autoDistance') snapAutoDistInput.value = val;
+          applySnapSettings();
+        });
+      });
+
+      // Inspector live editing
+      const applyInspectorEdit = () => {
+        if (selectedId === null || !meshById.has(selectedId)) return;
+        const mesh = meshById.get(selectedId);
+        const inst = currentModelData.instructions[selectedId];
+        if (!inst) return;
+
+        inst.comment = document.getElementById('insp-comment').value;
+        const newTex = document.getElementById('insp-texture').value.trim() || 'default';
+        if (inst.texture !== newTex) {
+          inst.texture = newTex;
+          const colorHex = getColorForTexture(newTex);
+          mesh.material.color.set(colorHex);
+          mesh.userData.baseColor.set(colorHex);
+          document.getElementById('insp-texture-swatch').style.backgroundColor = colorHex;
+        }
+
+        const oldShape = Array.isArray(inst.shape) ? inst.shape : [1, 1, 1];
+        const w = Math.max(0.1, parseFloat(document.getElementById('insp-shape-x').value) || 0.1);
+        const h = Math.max(0.1, parseFloat(document.getElementById('insp-shape-y').value) || 0.1);
+        const d = Math.max(0.1, parseFloat(document.getElementById('insp-shape-z').value) || 0.1);
+        inst.shape = rebuildMeshGeometry(mesh, w, h, d);
+
+        let px = parseFloat(document.getElementById('insp-pos-x').value) || 0;
+        let py = parseFloat(document.getElementById('insp-pos-y').value) || 0;
+        let pz = parseFloat(document.getElementById('insp-pos-z').value) || 0;
+
+        if (scaleAnchorMode === 'anchor') {
+          const shift = new THREE.Vector3(
+            (inst.shape[0] - (Number(oldShape[0]) || 1)) * 0.5 * scaleAnchorDir.x,
+            (inst.shape[1] - (Number(oldShape[1]) || 1)) * 0.5 * scaleAnchorDir.y,
+            (inst.shape[2] - (Number(oldShape[2]) || 1)) * 0.5 * scaleAnchorDir.z
+          );
+          if (shift.lengthSq() > 0) {
+            shift.applyEuler(mesh.rotation);
+            px += shift.x;
+            py += shift.y;
+            pz += shift.z;
+            document.getElementById('insp-pos-x').value = round2(px);
+            document.getElementById('insp-pos-y').value = round2(py);
+            document.getElementById('insp-pos-z').value = round2(pz);
+          }
+        }
+
+        inst.position = { x: round2(px), y: round2(py), z: round2(pz) };
+        mesh.position.set(px, py, pz);
+
+        const rxDeg = parseFloat(document.getElementById('insp-rot-x').value) || 0;
+        const ryDeg = parseFloat(document.getElementById('insp-rot-y').value) || 0;
+        const rzDeg = parseFloat(document.getElementById('insp-rot-z').value) || 0;
+        inst.rotation = { x: round2(degToRad(rxDeg)), y: round2(degToRad(ryDeg)), z: round2(degToRad(rzDeg)) };
+        mesh.rotation.set(inst.rotation.x, inst.rotation.y, inst.rotation.z);
+
+        refreshSidebarAndCounts();
+      };
+
+      [
+        'insp-comment', 'insp-texture',
+        'insp-shape-x', 'insp-shape-y', 'insp-shape-z',
+        'insp-pos-x', 'insp-pos-y', 'insp-pos-z',
+        'insp-rot-x', 'insp-rot-y', 'insp-rot-z'
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener('focus', () => pushUndoSnapshot());
+        el.addEventListener('input', applyInspectorEdit);
+      });
+
+      // JSON Modal
+      const closeModal = () => jsonModalEl.classList.add('hidden');
+      document.getElementById('btn-open-json').addEventListener('click', () => {
+        jsonInputEl.value = JSON.stringify(currentModelData, null, 2);
+        jsonErrorEl.classList.add('hidden');
+        jsonModalEl.classList.remove('hidden');
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+      document.getElementById('btn-cancel-json').addEventListener('click', closeModal);
+      jsonModalEl.addEventListener('click', (e) => {
+        if (e.target === jsonModalEl) closeModal();
+      });
+
+      document.getElementById('btn-format-json').addEventListener('click', () => {
+        try {
+          const { data, fixedDuplicates, fixedGaps } = parseAndNormalizeInstructions(jsonInputEl.value);
+          jsonInputEl.value = JSON.stringify(data, null, 2);
+          jsonErrorEl.classList.add('hidden');
+          if (fixedDuplicates > 0 || fixedGaps) {
+            const notes = [];
+            if (fixedDuplicates > 0) notes.push(`${fixedDuplicates} duplicate${fixedDuplicates > 1 ? 's' : ''}`);
+            if (fixedGaps) notes.push('gaps closed');
+            showToast(`Formatted & fixed IDs (${notes.join(', ')})`);
+          }
+        } catch (err) {
+          jsonErrorEl.textContent = `JSON Parse Error: ${err.message}`;
+          jsonErrorEl.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('btn-copy-json').addEventListener('click', () => {
+        jsonInputEl.select();
+        document.execCommand('copy');
+        showToast('JSON copied to clipboard');
+      });
+
+      document.getElementById('btn-apply-json').addEventListener('click', () => {
+        try {
+          const { data, fixedDuplicates, fixedGaps } = parseAndNormalizeInstructions(jsonInputEl.value);
+          pushUndoSnapshot();
+          renderModelData(data);
+          closeModal();
+          if (fixedDuplicates > 0 || fixedGaps) {
+            const notes = [];
+            if (fixedDuplicates > 0) notes.push(`${fixedDuplicates} duplicate${fixedDuplicates > 1 ? 's' : ''}`);
+            if (fixedGaps) notes.push('gaps closed');
+            showToast(`Loaded "${data.id || 'model'}" (fixed: ${notes.join(', ')})`);
+          } else {
+            showToast(`Loaded "${data.id || 'model'}"`);
+          }
+        } catch (err) {
+          jsonErrorEl.textContent = `Error: ${err.message}`;
+          jsonErrorEl.classList.remove('hidden');
+        }
+      });
+
+      applySnapSettings();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+
+      if (moveKeys.w || moveKeys.a || moveKeys.s || moveKeys.d) {
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        if (forward.lengthSq() > 0.0001) forward.normalize();
+
+        const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+        const delta = new THREE.Vector3();
+        if (moveKeys.w) delta.add(forward);
+        if (moveKeys.s) delta.sub(forward);
+        if (moveKeys.d) delta.add(right);
+        if (moveKeys.a) delta.sub(right);
+
+        if (delta.lengthSq() > 0) {
+          delta.normalize().multiplyScalar(moveSpeed * dt);
+          camera.position.add(delta);
+          orbitControls.target.add(delta);
+        }
+      }
+
+      orbitControls.update();
+      renderer.render(scene, camera);
+    }
+
+    try {
+      initScene();
+      bindUIEvents();
+      renderModelData(DEFAULT_MODEL_DATA);
+      animate();
+    } catch (err) {
+      showError(err);
+    }
+  </script>
+</body>
+</html>

@@ -219,7 +219,7 @@ function createNewCpu(id = Object.keys(cpus).length, position = new THREE.Vector
 
 /////////////// Start of Program ///////////////
 
-let con1 = null;
+let ship = null;
 function spawnBasicObjects() {
   createNewCpu(0, new THREE.Vector3(-4, -1.5, -20), (id) => {
     Server.cpus[id].gpu.displayImage("https://raw.githubusercontent.com/RatLabStudio/Frontend/refs/heads/main/assets/media/ratlab80.png");
@@ -231,18 +231,9 @@ function spawnBasicObjects() {
     Server.cpus[id].gpu.printString("Simulation Running...");
   });
 
-  // Floating Crates:
-  /*for (let i = 0; i < 10; i++) {
-    let box = new NetworkObject("box" + i, "crate");
-    objects[box.id] = box;
-    box.playerMovable = true;
-    box.object.position.y = i * 10;
-    box.object.addToGame(game);
-  }*/
-
   //THREE.MathUtils.degToRad(180)
-  con1 = new Construct("conTest", new THREE.Vector3(0, -5, 16.5), new THREE.Vector3(0, THREE.MathUtils.degToRad(180), 0), game);
-  constructs["con1"] = con1;
+  ship = new Construct("ship1", new THREE.Vector3(0, -5, 16.5), new THREE.Vector3(0, THREE.MathUtils.degToRad(180), 0), game);
+  constructs["ship1"] = ship;
 
   let box = new NetworkObject("box0", "crate");
   objects[box.id] = box;
