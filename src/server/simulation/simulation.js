@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
 
-import * as Server from "../server.js";
+import * as Server from "../gameServer.js";
 import { NetworkObject } from "./objects/NetworkObject.js";
 import { Construct } from "./objects/Construct.js";
 import { GameObject } from "./objects/GameObject.js";

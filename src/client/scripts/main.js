@@ -37,7 +37,7 @@ import * as Physics from "./physics.js";
 import { GameObject } from "./classes/GameObject.js";
 import * as UI from "./ui.js";
 
-State.setState("connecting_to_server");
+//State.setState("connecting_to_server");
 
 Settings.loadAllSettings();
 

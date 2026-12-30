@@ -52,6 +52,7 @@ export class Graphics {
   }
 
   getNextRowData() {
+    let tempRow = this.currentRow;
     let changedRow = this.checkForChangedRows();
     if (changedRow !== false) this.currentRow = changedRow;
 
@@ -68,7 +69,9 @@ export class Graphics {
       this.lastUpdate[rowToSend] = this.pixels[rowToSend].slice();
     }
 
-    this.nextRow();
+    this.currentRow = tempRow;
+
+    if (changedRow == false) this.nextRow();
     return data;
   }
 
@@ -276,32 +279,54 @@ export class Graphics {
     this.stopCaretBlink();
     this.clear();
 
-    getPixels(
-      url,
-      function (err, pixels) {
-        if (err) {
-          this.printString(`Image "${url.substring(url.lastIndexOf("/"))}" not found!`);
-          return;
+    const drawPixels = (data, width) => {
+      let x = 0;
+      let y = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (x >= width) {
+          x = 0;
+          y++;
         }
+        this.setPixel(x, y, `rgba(${data[i]},${data[i + 1]},${data[i + 2]},${data[i + 3]})`);
+        x++;
+      }
+      this.showingImage = true;
+    };
 
-        let pixelColors = [];
-        for (let i = 0; i < pixels.data.length; i += 4) {
-          pixelColors.push([pixels.data[i], pixels.data[i + 1], pixels.data[i + 2], pixels.data[i + 3]]);
-        }
+    const handleError = () => {
+      this.printString(`Image "${url.substring(url.lastIndexOf("/"))}" not found!`);
+    };
 
-        let x = 0,
-          y = 0;
-        for (let i = 0; i < pixelColors.length; i++) {
-          if (x >= 128) {
-            x = 0;
-            y++;
-          }
-          this.setPixel(x, y, `rgba(${pixelColors[i][0]},${pixelColors[i][1]},${pixelColors[i][2]},${pixelColors[i][3]})`);
-          x++;
-        }
+    if (typeof window !== "undefined") {
+      // Browser (singleplayer / GitHub Pages): use native Image + Canvas
+      const img = new Image();
+      img.crossOrigin = "anonymous";
 
-        this.showingImage = true;
-      }.bind(this),
-    );
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        const { data } = ctx.getImageData(0, 0, img.width, img.height);
+        drawPixels(data, 128);
+      };
+
+      img.onerror = handleError;
+      img.src = url;
+    } else {
+      // Node.js (multiplayer server): keep using get-pixels via dynamic import
+      import("get-pixels")
+        .then(({ default: getPixels }) => {
+          getPixels(url, (err, pixels) => {
+            if (err) {
+              handleError();
+              return;
+            }
+            drawPixels(pixels.data, 128);
+          });
+        })
+        .catch(handleError);
+    }
   }
 }

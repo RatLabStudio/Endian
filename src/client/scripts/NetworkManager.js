@@ -1,4 +1,6 @@
 import { io } from "socket.io-client";
+import { createLocalConnection } from "./LocalSocket.js";
+import { startGameServer } from "../../server/gameServer.js";
 import * as CANNON from "cannon-es";
 import * as THREE from "three";
 
@@ -16,20 +18,35 @@ let ip = "localhost";
 const queryString = window.location.search;
 const urlParams = new URLSearchParams(queryString);
 let newIp = urlParams.get("ip");
+const isSingleplayer = urlParams.get("mode") === "singleplayer";
 
-State.setState("connecting_to_server");
-
-if (newIp) ip = newIp; // Public Server
-let socket = io(`http://${ip}:3000`);
-
+let socket;
+let stopLocalServer = null;
+let connected = false;
 let loadedConstructs = false;
 
-// Make sure the client waits for player initialization to connect
-socket.disconnect();
-setTimeout(() => {
-  socket.connect();
-}, 5000);
-let connected = false;
+if (isSingleplayer) {
+  State.setState("starting_local_server");
+  const local = createLocalConnection();
+  socket = local.clientSocket;
+
+  // Wait 5s to match your existing player-initialization timing
+  setTimeout(() => {
+    stopLocalServer = startGameServer(local.mockIO);
+    // Trigger the client's "connect" handler once the local server starts
+    socket.connect();
+  }, 5000);
+} else {
+  State.setState("connecting_to_server");
+  if (newIp) ip = newIp; // Public Server
+  socket = io(`http://${ip}:3000`);
+
+  // Make sure the client waits for player initialization to connect
+  socket.disconnect();
+  setTimeout(() => {
+    socket.connect();
+  }, 5000);
+}
 
 export let localPlayer = null; // The player on the local computer
 export let playerList = {}; // List of players shared from the server
@@ -68,6 +85,10 @@ export function setOffline() {
 }
 
 export function leaveGame() {
+  if (stopLocalServer) {
+    stopLocalServer();
+    stopLocalServer = null;
+  }
   window.open(`index.html`, "_self");
 }
 socket.on("disconnectRequest", () => {
@@ -260,6 +281,7 @@ socket.on("receiveCpuData", (data) => {
       cpus[dataKeys[i]].newPixels[newCpuData.rowToUpdate] = newCpuData.pixels;
       cpus[dataKeys[i]].updateRow(newCpuData.rowToUpdate);
       cpus[dataKeys[i]].updateLight();
+      //cpus[dataKeys[i]].printScanLine(newCpuData.rowToUpdate);
     }
   }
 });

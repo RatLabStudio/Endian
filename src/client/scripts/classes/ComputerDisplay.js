@@ -214,6 +214,16 @@ export class ComputerDisplay {
     );
   }
 
+  printScanLine(row) {
+    this.ctx.fillStyle = "rgba(255,255,255,0.1)";
+    this.ctx.fillRect(
+      0,
+      (row + 1) * this.scale,
+      this.canvas.width,
+      this.scale
+    );
+  }
+
   // Updates a given row to reflect that of this.newPixels
   updateRow(row) {
     if (!this.newPixels[row] || this.newPixels.length[row] <= 0) return;

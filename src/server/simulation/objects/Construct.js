@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
 
-import { readFile } from "node:fs/promises";
+const constructModules = typeof window !== "undefined" ? import.meta.glob("../constructs/*.json", { eager: true, import: "default" }) : {};
+
+//import { readFile } from "node:fs/promises";
 
 export class Construct {
   constructor(id, position, rotation, game) {
@@ -27,9 +29,31 @@ export class Construct {
     this.buildFromInstructions();
   }
 
-  async buildFromInstructions() {
-    const fileContent = await readFile(`simulation/constructs/${this.id}.json`, "utf8");
-    const data = JSON.parse(fileContent);
+  async loadConstructData(id) {
+    const isBrowser = typeof window !== "undefined";
+
+    if (isBrowser) {
+      if (!constructModules || Object.keys(constructModules).length === 0) {
+        throw new Error("constructModules is empty — check the glob path in import.meta.glob()");
+      }
+
+      const key = Object.keys(constructModules).find((path) => path.endsWith(`/${id}.json`));
+
+      if (!key) {
+        console.log("Available constructs:", Object.keys(constructModules));
+        throw new Error(`Construct "${id}.json" not found`);
+      }
+
+      return constructModules[key];
+    } else {
+      const { readFile } = await import("fs/promises");
+      const fileContent = await readFile(`simulation/constructs/${id}.json`, "utf8");
+      return JSON.parse(fileContent);
+    }
+  }
+
+  async buildFromInstructions(id = this.id) {
+    const data = await this.loadConstructData(id);
     let instKeys = Object.keys(data.instructions);
 
     // Create GameObjects from instructions
@@ -48,7 +72,7 @@ export class Construct {
       this.game.world.addBody(this.body);
 
       this.simpleObjs[i] = {
-        id: this.id + i,
+        id: id + i,
         position: inst.position,
         rotation: inst.rotation,
         scale: shape.halfExtents,
