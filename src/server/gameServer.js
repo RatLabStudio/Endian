@@ -196,3 +196,10 @@ export function sendMessageToAllPlayers(message) {
   let playerKeys = Object.keys(players);
   for (let i = 0; i < playerKeys.length; i++) players[playerKeys[i]].newChatMessages.push(message);
 }
+
+// In the future I would like this to teleport the player as well
+export function respawnPlayer(player) {
+  setTimeout(() => {
+    playerInfo[player].health = 100;
+  }, 500);
+}

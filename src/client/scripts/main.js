@@ -233,7 +233,7 @@ animate();
 // Update the framerate
 setInterval(function () {
   UI.setElement("fps", fps);
-}, 2000);
+}, 500);
 
 ////////////////////////////////////////////////////////////
 
@@ -270,7 +270,8 @@ GUI.loadHand(guiScene, player);
 Lighting.initializeLighting(game);
 
 // Place the player in a random position
-player.setPosition(Math.round(Math.random() * 20 - 10), 4, Math.round(Math.random() * 20 - 10));
+// The exact position 0,0 will break jumping for some reason!
+player.setPosition(0, -1, 0.5);
 
 //let wf = new WireFrame("0", g, 1, new THREE.Vector3(0, 4, 0), new THREE.Vector3(0, 0, 0), game);
 

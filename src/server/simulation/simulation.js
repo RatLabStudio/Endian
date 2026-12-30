@@ -152,12 +152,15 @@ function updateRays() {
         // If the ray hits a player
         if (Server.playerBodyIds[closestIntersect.body.id]) {
           Server.playerInfo[Server.playerBodyIds[closestIntersect.body.id]].health -= 10; // Take health away from target
-          if (Server.playerInfo[Server.playerBodyIds[closestIntersect.body.id]].health <= 0)
+          if (Server.playerInfo[Server.playerBodyIds[closestIntersect.body.id]].health <= 0) {
             // Chat message
             Server.sendMessageToAllPlayers({
               message: `${Server.players[Server.playerBodyIds[closestIntersect.body.id]].username} was killed by ${Server.players[currentRay.sender].username}`,
               color: "orange",
             });
+
+            Server.respawnPlayer(Server.playerBodyIds[closestIntersect.body.id]);
+          }
         }
 
         // If the ray hits a generic object

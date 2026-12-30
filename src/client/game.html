@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -40,6 +40,8 @@
         <p class="hud hidden" id="groundDistance" style="color: lime">GROUND DISTANCE: 0</p>-->
       </div>
 
+      <p class="hud" id="tooltip" style="visibility: hidden;"></p>
+
       <div class="hud console" id="console"></div>
 
       <div class="pauseMenu buttonContainer" id="pauseMenu" style="visibility: hidden">
@@ -55,7 +57,17 @@
       <div class="panel" id="settingsPanel" style="visibility: hidden">
         <div class="panelBackground"></div>
         <button class="closePanel" onclick="document.getElementById('settingsPanel').style.visibility = 'hidden'">Back</button>
-        <button id="applySettings" onclick="applySettings(); setTimeout(() => { window.location.reload(); }, 500 );">Apply Settings</button>
+        <button
+          id="applySettings"
+          onclick="
+            applySettings();
+            setTimeout(() => {
+              window.location.reload();
+            }, 500);
+          "
+        >
+          Apply Settings
+        </button>
         <iframe src="settings.html"></iframe>
       </div>
 

@@ -178,6 +178,10 @@ export class Player {
   }
 
   handleJumping() {
+    /*if (this.position.x == 0 && this.position.z == 0) {
+      this.grounded = false;
+      return;
+    }*/
     // Find objects beneath player
     let rc = new THREE.Raycaster();
     rc.set(
@@ -188,6 +192,7 @@ export class Player {
       ),
       new THREE.Vector3(0, -1, 0),
     );
+
     let hits = rc.intersectObjects(this.game.scene.children);
 
     // Check if the player is grounded (making them able to jump)

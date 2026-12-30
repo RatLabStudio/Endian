@@ -244,16 +244,48 @@ let cpus = {}; // List of all CPUs
 
 // Determine what CPU screens are nearby for rendering
 let nearbyCpus = {};
+export let closestCpu = {
+  id: null,
+  distance: null,
+};
 socket.on("receiveAllCpuLocations", (data) => {
   let dataKeys = Object.keys(data);
+  document.getElementById("tooltip").innerHTML = ""; // Start with a blank tooltip
+
+  // Reset before each check
+  closestCpu = {
+    id: null,
+    distance: null,
+  };
   for (let i = 0; i < dataKeys.length; i++) {
     // Determine how far away the monitor is
-    let distance = Math.floor(
-      Math.abs(data[dataKeys[i]].x - localPlayer.position.x + data[dataKeys[i]].y - localPlayer.position.y + data[dataKeys[i]].z - localPlayer.position.z),
-    );
+    if (!localPlayer) {
+      closestCpu = {
+        id: dataKeys[i],
+        distance: null,
+      };
+      break;
+    }
+
+    //console.log(data[dataKeys[i]]);
+    let distance = new THREE.Vector3().copy(data[dataKeys[i]]).distanceTo(localPlayer.position);
+
+    // Determine the closest monitor
+    if (!closestCpu.distance || distance < closestCpu.distance) {
+      closestCpu.id = dataKeys[i];
+      closestCpu.distance = distance;
+    }
+
     // Only nearby monitors are rendered
-    if (distance < 100) nearbyCpus[dataKeys[i]] = true;
-    else if (nearbyCpus[dataKeys[i]]) delete nearbyCpus[dataKeys[i]];
+    if (distance < 100) {
+      nearbyCpus[dataKeys[i]] = true;
+
+      // Tooltip Prompt
+      if (distance < 4) {
+        if (!localPlayer.typing) document.getElementById("tooltip").innerHTML = "Press / to type";
+        else document.getElementById("tooltip").innerHTML = "Press / to leave";
+      }
+    } else if (nearbyCpus[dataKeys[i]]) delete nearbyCpus[dataKeys[i]];
   }
   // TODO: CHECK FOR CPUS THAT NO LONGER EXIST
 
@@ -296,26 +328,6 @@ document.addEventListener("keydown", function (e) {
 
   let k = e.key;
 
-  let cpuKeys = Object.keys(cpus); // Get list of CPUs
-
-  let closestCpu = null;
-  for (let i = 0; i < cpuKeys.length; i++) {
-    let currentCpu = cpus[cpuKeys[i]]; // CPU to compare
-
-    // First CPU checked it set as closest by default
-    if (!closestCpu) {
-      closestCpu = currentCpu;
-      continue;
-    }
-
-    // Store distances of each CPU from player
-    let closestCpuDistance = localPlayer.position.distanceTo(closestCpu.position);
-    let comparingCpuDistance = localPlayer.position.distanceTo(currentCpu.position);
-
-    // Compare the distances
-    if (comparingCpuDistance < closestCpuDistance) closestCpu = currentCpu;
-  }
-
   // Send characters to closest CPU
   sendInputToCpu(closestCpu.id, k.toLowerCase());
 });
@@ -326,7 +338,8 @@ socket.on("playerInfoUpdate", (playerInfo) => {
   if (!playerInfo) return;
   UI.setElement("health", playerInfo.health);
   if (playerInfo.health <= 0) {
-    window.location.reload();
+    //window.location.reload();
+    localPlayer.setPosition(0, -1, 0);
   }
 });
 
