@@ -5,7 +5,7 @@ import { resolve } from 'path';
 export default defineConfig(({ command }) => {
   return {
     // Uses '/' during 'vite --host', and '/your-repo-name/' during 'vite build'
-    base: command === 'build' ? '/' : '/',
+    base: command === 'build' ? '/Endian/' : '/',
     build: {
       outDir: 'dist',
       rollupOptions: {
