@@ -1,6 +1,8 @@
 # Project Endian
 
-_Alpha v5.2.8_
+_Alpha v5_
+
+[Play Latest Alpha](https://ratlabstudio.github.io/Endian)
 
 ![Picture of the game Endian](/project-files/images/gamePhoto.PNG)
 
