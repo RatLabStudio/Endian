@@ -1,13 +1,25 @@
+// src/client/vite.config.js
 import { defineConfig } from 'vite';
-import topLevelAwait from "vite-plugin-top-level-await";
+import { resolve } from 'path';
 
-export default defineConfig({
-    plugins: [
-        topLevelAwait({
-            // The export name of top-level await promise for each chunk module
-            promiseExportName: "__tla",
-            // The function to generate import names of top-level await promise in each chunk module
-            promiseImportName: i => `__tla_${i}`
-        })
-    ]
+export default defineConfig(({ command }) => {
+  return {
+    // Uses '/' during 'vite --host', and '/your-repo-name/' during 'vite build'
+    base: command === 'build' ? '/Endian/' : '/',
+    build: {
+      outDir: 'dist',
+      rollupOptions: {
+        input: {
+          main: resolve(__dirname, 'index.html'),
+          game: resolve(__dirname, 'game.html'),
+          settings: resolve(__dirname, 'settings.html'),
+        },
+        // Optional: only needed if you still want bundled JS in dist/scripts/
+        output: {
+          entryFileNames: 'scripts/[name]-[hash].js',
+          chunkFileNames: 'scripts/[name]-[hash].js',
+        },
+      },
+    },
+  };
 });
