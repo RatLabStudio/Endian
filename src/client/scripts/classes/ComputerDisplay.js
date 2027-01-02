@@ -11,6 +11,7 @@ import * as CSS3DRenderer from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 import * as Lighting from "./Lighting.js";
+import * as NetworkManager from "../NetworkManager.js";
 
 const loader = new GLTFLoader();
 
@@ -68,10 +69,7 @@ export class ComputerDisplay {
     this.material.transparent = true;
     this.material.blending = THREE.NoBlending; // allows the GL plane to occlude the CSS plane
 
-    this.geometry = new THREE.PlaneGeometry(
-      this.width * this.scale,
-      this.height * this.scale
-    );
+    this.geometry = new THREE.PlaneGeometry(this.width * this.scale, this.height * this.scale);
 
     this.meshBlend = new THREE.Mesh(this.geometry, this.material);
     this.meshBlend.position.copy(this.object.position);
@@ -93,11 +91,7 @@ export class ComputerDisplay {
         this.model.receiveShadow = true;
         this.model.castShadow = true;
 
-        this.model.position.set(
-          this.object.position.x,
-          this.object.position.y - 0.95,
-          this.object.position.z - 0.69
-        );
+        this.model.position.set(this.object.position.x, this.object.position.y - 0.95, this.object.position.z - 0.69);
         this.model.scale.set(2.75, 2.75, 2.75);
         this.model.rotation.y = Math.PI;
 
@@ -108,7 +102,7 @@ export class ComputerDisplay {
       undefined,
       function (error) {
         console.error(error);
-      }
+      },
     );
 
     this.light = new Lighting.Light(new THREE.PointLight(0xffffff, 10, 8, 2));
@@ -125,8 +119,7 @@ export class ComputerDisplay {
     this.body = null;
     let bodies = this.game.world.bodies;
     for (let i = 0; i < bodies.length; i++) {
-      if (bodies[i].name && bodies[i].name == `cpu${this.id}`)
-        this.body = bodies[i];
+      if (bodies[i].name && bodies[i].name == `cpu${this.id}`) this.body = bodies[i];
     }
   }
 
@@ -161,22 +154,13 @@ export class ComputerDisplay {
       this.ctx.fillStyle = color;
       this.ctx.fillRect(x * this.scale, y * this.scale, this.scale, this.scale);
     } else {
-      this.ctx.clearRect(
-        x * this.scale,
-        y * this.scale,
-        this.scale,
-        this.scale
-      );
+      this.ctx.clearRect(x * this.scale, y * this.scale, this.scale, this.scale);
     }
   }
 
   checkForNewPixels(array1, array2) {
     // Check if the arrays have the same dimensions.
-    if (
-      array1.length !== array2.length ||
-      array1[0].length !== array2[0].length
-    )
-      return 0;
+    if (array1.length !== array2.length || array1[0].length !== array2[0].length) return 0;
     // Iterate over the arrays and compare each element.
     for (let i = 0; i < array1.length; i++) {
       for (let j = 0; j < array1[0].length; j++) {
@@ -187,17 +171,6 @@ export class ComputerDisplay {
     return false;
   }
 
-  // Sets the display array for the monitor to begin updating to
-  setDisplayFrom2DArray(arr) {
-    let newRow = this.checkForNewPixels(arr, this.newPixels);
-    if (!arr || newRow === false) return;
-    this.newPixels = arr;
-    //if (performance.now() - this.lastRowSet > 1000) {
-    this.currentRow = newRow;
-    this.lastRowSet = performance.now();
-    //}
-  }
-
   // Clears a given row
   clearRow(row) {
     this.ctx.clearRect(0, row * this.scale, this.canvas.width, this.scale);
@@ -206,41 +179,19 @@ export class ComputerDisplay {
   // Prints the scan line
   printScanLine() {
     this.ctx.fillStyle = "rgba(255,255,255,0.1)";
-    this.ctx.fillRect(
-      0,
-      this.currentRow * this.scale,
-      this.canvas.width,
-      this.scale
-    );
+    this.ctx.fillRect(0, this.currentRow * this.scale, this.canvas.width, this.scale);
   }
 
   printScanLine(row) {
     this.ctx.fillStyle = "rgba(255,255,255,0.1)";
-    this.ctx.fillRect(
-      0,
-      (row + 1) * this.scale,
-      this.canvas.width,
-      this.scale
-    );
+    this.ctx.fillRect(0, (row + 1) * this.scale, this.canvas.width, this.scale);
   }
 
   // Updates a given row to reflect that of this.newPixels
   updateRow(row) {
     if (!this.newPixels[row] || this.newPixels.length[row] <= 0) return;
     this.clearRow(row);
-    for (let i = 0; i < this.width; i++)
-      this.setPixel(i, row, this.newPixels[row][i]);
-  }
-
-  // Updates the next row and advances the scan line
-  updateNextRow() {
-    if (this.newPixels.length <= 0) return;
-
-    this.updateRow(this.currentRow);
-
-    if (this.currentRow < this.height - 1) this.currentRow++;
-    else this.currentRow = 0;
-    this.printScanLine();
+    for (let i = 0; i < this.width; i++) this.setPixel(i, row, this.newPixels[row][i]);
   }
 
   // Updates the PointLight to reflect the contents of the screen
@@ -277,10 +228,20 @@ export class ComputerDisplay {
     avg.green = greenSum / totalPixels;
     avg.blue = blueSum / totalPixels;
 
-    this.light.setColor(
-      avg.red / 255 + 0.05,
-      avg.green / 255 + 0.05,
-      avg.blue / 255 + 0.05
-    );
+    this.light.setColor(avg.red / 255 + 0.05, avg.green / 255 + 0.05, avg.blue / 255 + 0.05);
+  }
+
+  updateRowNEW(row, rowData) {
+    this.clearRow(row);
+    for (let i = 0; i < this.width; i++) this.setPixel(i, row, rowData[i]);
+    this.currentRow = row;
+    //if (row == this.currentRow) {
+    this.currentRow++;
+    if (this.currentRow >= this.height) this.currentRow = 0;
+    //}
+  }
+
+  update() {
+    NetworkManager.requestCpuRowData(this.id, this.currentRow);
   }
 }

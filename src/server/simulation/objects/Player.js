@@ -8,6 +8,7 @@ export class Player {
     this.object = new NetworkObject("Player", "player").object; // Physical game object of the player
     this.info = {}; // Player information, such as health
     this.newChatMessages = [];
+    this.nearbyCpus = null;
   }
 
   getData() {

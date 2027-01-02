@@ -56,8 +56,6 @@ export let objs = [];
 
 export let constructs = {};
 
-export let cpuDisplays = {};
-
 let justJoined = true;
 setTimeout(function () {
   justJoined = false;
@@ -240,7 +238,7 @@ export function requestSimulationUpdate() {
 
 /////////////// CPU Functions ///////////////
 
-let cpus = {}; // List of all CPUs
+export let cpus = {}; // List of all CPUs
 
 // Determine what CPU screens are nearby for rendering
 let nearbyCpus = {};
@@ -309,12 +307,12 @@ socket.on("receiveCpuData", (data) => {
 
     cpus[dataKeys[i]].setPosition(newCpuData.position.x, newCpuData.position.y, newCpuData.position.z);
     cpus[dataKeys[i]].setRotation(newCpuData.rotation._x, newCpuData.rotation._y, newCpuData.rotation._z);
-    if (newCpuData.rowToUpdate >= 0) {
+    /*if (newCpuData.rowToUpdate >= 0) {
       cpus[dataKeys[i]].newPixels[newCpuData.rowToUpdate] = newCpuData.pixels;
       cpus[dataKeys[i]].updateRow(newCpuData.rowToUpdate);
       cpus[dataKeys[i]].updateLight();
-      //cpus[dataKeys[i]].printScanLine(newCpuData.rowToUpdate);
-    }
+      cpus[dataKeys[i]].printScanLine(newCpuData.rowToUpdate);
+    }*/
   }
 });
 
@@ -330,6 +328,14 @@ document.addEventListener("keydown", function (e) {
 
   // Send characters to closest CPU
   sendInputToCpu(closestCpu.id, k.toLowerCase());
+});
+
+export function requestCpuRowData(cpuId, row) {
+  socket.emit("requestCpuRowData", cpuId, row);
+}
+
+socket.on("sendCpuRowData", (cpuId, row, rowData) => {
+  cpus[cpuId].updateRowNEW(row, rowData);
 });
 
 /////////////////////////////////////////////
@@ -398,18 +404,82 @@ socket.on("sendAllConstructs", (newConstructs) => {
   let cKeys = Object.keys(newConstructs);
   for (let i = 0; i < cKeys.length; i++) {
     let c = newConstructs[cKeys[i]];
-    constructs[cKeys[i]] = new Construct(c.id, c.objs, c.position, c.rotation, localPlayer.game);
+    constructs[cKeys[i]] = new Construct(c, localPlayer.game);
   }
   loadedConstructs = true;
 });
+
+function isPointInBodyOBB(body, point) {
+  if (!body.shapes || body.shapes.length === 0) {
+    return false;
+  }
+
+  // Transform the world point into the body's local (unrotated) space
+  const localPoint = new CANNON.Vec3();
+  body.pointToLocalFrame(point, localPoint);
+
+  // Compute the combined local AABB from all shapes attached to the body
+  const localAABB = new CANNON.AABB();
+  const shapeAABB = new CANNON.AABB();
+  let initialized = false;
+
+  for (let i = 0; i < body.shapes.length; i++) {
+    const shape = body.shapes[i];
+    const offset = body.shapeOffsets[i] || new CANNON.Vec3();
+    const orientation = body.shapeOrientations[i] || new CANNON.Quaternion();
+
+    // Calculate this individual shape's AABB in the body's local frame
+    shape.calculateWorldAABB(offset, orientation, shapeAABB.lowerBound, shapeAABB.upperBound);
+
+    if (!initialized) {
+      localAABB.copy(shapeAABB);
+      initialized = true;
+    } else {
+      localAABB.extend(shapeAABB);
+    }
+  }
+
+  //Check if the local point is inside the local AABB
+  return (
+    localPoint.x >= localAABB.lowerBound.x &&
+    localPoint.x <= localAABB.upperBound.x &&
+    localPoint.y >= localAABB.lowerBound.y &&
+    localPoint.y <= localAABB.upperBound.y &&
+    localPoint.z >= localAABB.lowerBound.z &&
+    localPoint.z <= localAABB.upperBound.z
+  );
+}
 
 socket.on("sendAllConstructPosData", (newConstructs) => {
   if (!loadedConstructs) return;
   let cKeys = Object.keys(newConstructs);
   for (let i = 0; i < cKeys.length; i++) {
     let c = newConstructs[cKeys[i]];
-    constructs[cKeys[i]].position = c.position;
-    constructs[cKeys[i]].rotation = c.rotation;
-    constructs[cKeys[i]].update();
+
+    let con = constructs[cKeys[i]];
+    con.position = c.position;
+    con.rotation = c.rotation;
+
+    let recall = 0.1;
+
+    let bounds = new THREE.Box3(
+      new THREE.Vector3(con.bounds.x[0] + con.body.position.x, con.bounds.y[0] + con.body.position.y, con.bounds.z[0] + con.body.position.z), // min (x, y, z)
+      new THREE.Vector3(con.bounds.x[1] + con.body.position.x, con.bounds.y[1] + con.body.position.y, con.bounds.z[1] + con.body.position.z), // max (x, y, z)
+    );
+
+    const isInside = isPointInBodyOBB(con.body, localPlayer.gameObject.body.position);
+
+    if (isInside) {
+      let delta = {
+        x: c.position.x - con.body.position.x,
+        y: c.position.y - con.body.position.y,
+        z: c.position.z - con.body.position.z,
+      };
+      localPlayer.gameObject.body.position.x += delta.x * recall;
+      localPlayer.gameObject.body.position.y += delta.y * recall;
+      localPlayer.gameObject.body.position.z += delta.z * recall;
+    }
+
+    con.update();
   }
 });

@@ -147,6 +147,11 @@ export function startGameServer(io) {
       if (cpus[cpuId]) cpus[cpuId].typeChar(inputChar);
     });
 
+    socket.on("requestCpuRowData", (cpuId, row) => {
+      let rowData = cpus[cpuId].gpu.getRowData(row);
+      socket.emit("sendCpuRowData", cpuId, rowData.row, rowData.data);
+    });
+
     /////////////// Chat and Console ///////////////
 
     socket.on("sendMessageToServer", (message) => {

@@ -19,8 +19,8 @@ const windowMat = new THREE.MeshStandardMaterial({
   opacity: 0,
 });
 
-// This function creates a material witha a repeating texture
-function createWorldSpaceMaterial(texture, tileSize = 1.0) {
+// Creates a material with a repeating texture locked to the Construct's local space
+function createConstructSpaceMaterial(texture, tileSize = 1.0) {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -37,17 +37,23 @@ function createWorldSpaceMaterial(texture, tileSize = 1.0) {
     metalness: 0.1,
   });
 
+  // Shared uniform updated by the Construct in update()
+  const invMatrix = new THREE.Matrix4();
+  material.userData.uConstructInvMatrix = { value: invMatrix };
+
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTileSize = { value: tileSize };
+    shader.uniforms.uConstructInvMatrix = material.userData.uConstructInvMatrix;
 
-    // Pass world position and world normal to the fragment shader
+    // Pass Construct-local position and normal to the fragment shader
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `
         #include <common>
-        varying vec3 vWorldPos;
-        varying vec3 vWorldNormal;
+        uniform mat4 uConstructInvMatrix;
+        varying vec3 vLocalPos;
+        varying vec3 vLocalNormal;
         `,
       )
       .replace(
@@ -55,31 +61,34 @@ function createWorldSpaceMaterial(texture, tileSize = 1.0) {
         `
         #include <worldpos_vertex>
         vec4 wsPos = modelMatrix * vec4(transformed, 1.0);
-        vWorldPos = wsPos.xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+        vec3 wsNormal = mat3(modelMatrix) * objectNormal;
+
+        // Convert world pos/normal into the Construct's local space
+        vLocalPos = (uConstructInvMatrix * wsPos).xyz;
+        vLocalNormal = normalize(mat3(uConstructInvMatrix) * wsNormal);
         `,
       );
 
-    // Replace standard UV texture sampling with triplanar world-space sampling
+    // Replace standard UV texture sampling with triplanar Construct-space sampling
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `
         #include <common>
         uniform float uTileSize;
-        varying vec3 vWorldPos;
-        varying vec3 vWorldNormal;
+        varying vec3 vLocalPos;
+        varying vec3 vLocalNormal;
         `,
       )
       .replace(
         "#include <map_fragment>",
         `
         #ifdef USE_MAP
-          vec3 blend = abs(normalize(vWorldNormal));
+          vec3 blend = abs(normalize(vLocalNormal));
           blend = pow(blend, vec3(4.0)); // Sharpen blending between axes
           blend /= (blend.x + blend.y + blend.z);
 
-          vec3 coord = vWorldPos / uTileSize;
+          vec3 coord = vLocalPos / uTileSize;
 
           vec4 xProj = texture2D(map, coord.zy);
           vec4 yProj = texture2D(map, coord.xz);
@@ -96,38 +105,49 @@ function createWorldSpaceMaterial(texture, tileSize = 1.0) {
 }
 
 export class Construct {
-  constructor(id, instructions, position, rotation, game) {
-    this.id = id; // This determines the model to use
-    this.instructions = instructions;
+  constructor(conData, game) {
+    this.id = conData.id; // This determines the model to use
+    this.instructions = conData.objs;
+
+    this.position = conData.position;
+    this.rotation = conData.rotation;
 
     this.meshGroup = new THREE.Group();
-    this.meshGroup.position.copy(position);
-    this.meshGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+    this.meshGroup.position.copy(this.position);
+    this.meshGroup.rotation.set(this.rotation.x, this.rotation.y, this.rotation.z);
 
     this.lightGroup = new THREE.Group();
-    this.lightGroup.position.copy(position);
-    this.lightGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+    this.lightGroup.position.copy(this.position);
+    this.lightGroup.rotation.set(this.rotation.x, this.rotation.y, this.rotation.z);
 
     this.guiLightGroup = new THREE.Group();
-    this.guiLightGroup.position.copy(position);
-    this.guiLightGroup.rotation.set(rotation.x, rotation.y, rotation.z);
+    this.guiLightGroup.position.copy(this.position);
+    this.guiLightGroup.rotation.set(this.rotation.x, this.rotation.y, this.rotation.z);
 
     this.body = new CANNON.Body({
       mass: 0,
       material: new CANNON.Material({ friction: 0 }),
     });
-    this.body.position.copy(position);
-    this.body.quaternion.setFromEuler(rotation.x, rotation.y, rotation.z);
+    this.body.position.copy(this.position);
+    this.body.quaternion.setFromEuler(this.rotation.x, this.rotation.y, this.rotation.z);
 
-    this.position = position;
-    this.rotation = rotation;
     this.game = game; // Contains scene and physics world
     this.meshScale = 20; // Overall model scale, hard-coded after testing
 
-    let floorMaterial = createWorldSpaceMaterial(floorTex, 20);
-    let wallMaterial = createWorldSpaceMaterial(wallTex, 30);
-    let outerMaterial = createWorldSpaceMaterial(outerTex, 5);
+    this.bounds = {
+      x: [conData.bounds["-x"], conData.bounds["x"]],
+      y: [conData.bounds["-y"], conData.bounds["y"]],
+      z: [conData.bounds["-z"], conData.bounds["z"]]
+    };
+
+    let floorMaterial = createConstructSpaceMaterial(floorTex, 20);
+    let wallMaterial = createConstructSpaceMaterial(wallTex, 30);
+    let outerMaterial = createConstructSpaceMaterial(outerTex, 5);
     let lightMaterial = new THREE.MeshBasicMaterial({ color: 0x555555 });
+
+    // Store materials and reusable matrix for updating local texture coordinates
+    this.texturedMaterials = [floorMaterial, wallMaterial, outerMaterial];
+    this._invMatrix = new THREE.Matrix4();
 
     // Build objects from instructions
     for (let i = 0; i < this.instructions.length; i++) {
@@ -150,7 +170,10 @@ export class Construct {
         this.lightGroup.add(m);*/
       } else matToUse = outerMaterial;
 
-      let mesh = new THREE.Mesh(new THREE.BoxGeometry(inst.scale.x * 2, inst.scale.y * 2, inst.scale.z * 2), matToUse);
+      let mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(inst.scale.x * 2, inst.scale.y * 2, inst.scale.z * 2),
+        matToUse,
+      );
       mesh.position.copy(inst.position);
       mesh.rotation.set(inst.rotation.x, inst.rotation.y, inst.rotation.z);
       this.meshGroup.add(mesh);
@@ -168,7 +191,21 @@ export class Construct {
     Lighting.guiLightGroup.add(this.guiLightGroup);
     this.game.world.addBody(this.body);
 
-    let wf = new WireFrame("0", this.meshGroup, 0.04, new THREE.Vector3(0, -1.5, -20), new THREE.Vector3(0, 0, 0), this.game);
+    // Initialize the inverse matrix so textures align immediately on spawn
+    this.meshGroup.updateMatrixWorld();
+    this._invMatrix.copy(this.meshGroup.matrixWorld).invert();
+    for (let mat of this.texturedMaterials) {
+      mat.userData.uConstructInvMatrix.value.copy(this._invMatrix);
+    }
+
+    let wf = new WireFrame(
+      "0",
+      this.meshGroup,
+      0.04,
+      new THREE.Vector3(0, -1.5, -20),
+      new THREE.Vector3(0, 0, 0),
+      this.game,
+    );
     wf.displayMarker("m0", new THREE.Vector3(-8.5, -1, 23));
 
     // Render the construct according to visibility setting
@@ -214,5 +251,15 @@ export class Construct {
     this.body.position.x += (this.position.x - this.body.position.x) * recallRatio;
     this.body.position.y += (this.position.y - this.body.position.y) * recallRatio;
     this.body.position.z += (this.position.z - this.body.position.z) * recallRatio;
+
+    /*this.meshGroup.rotation.copy(this.rotation);
+    this.body.quaternion.setFromEuler(this.rotation.x, this.rotation.y, this.rotation.z);*/
+
+    // Keep textures locked to the Construct's position and rotation
+    this.meshGroup.updateMatrixWorld();
+    this._invMatrix.copy(this.meshGroup.matrixWorld).invert();
+    for (let mat of this.texturedMaterials) {
+      mat.userData.uConstructInvMatrix.value.copy(this._invMatrix);
+    }
   }
 }

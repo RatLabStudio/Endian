@@ -31,13 +31,15 @@ export class CPU {
       }
       this.lastTick = new Date().getTime();
     }
+    this.gpu.getNextRowData();
   }
 
   getData() {
-    let nextRowData = this.gpu.getNextRowData();
+    //let nextRowData = this.gpu.getNextRowData();
+    let nextRowData = this.gpu.nextRowData;
     return {
       id: this.id,
-      pixels: nextRowData.pixels,
+      pixels: null/*nextRowData.pixels*/,
       rowToUpdate: nextRowData.row,
       resolution: { x: this.gpu.resolutionX, y: this.gpu.resolutionY },
     };

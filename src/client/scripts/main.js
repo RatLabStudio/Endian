@@ -203,6 +203,11 @@ function animate() {
 
   player.update(dt);
 
+  let cK = Object.keys(NetworkManager.cpus);
+  for (let i = 0; i < cK.length; i++) {
+    NetworkManager.cpus[cK[i]].update();
+  }
+
   stats.update(); // FPS Counter
 
   // Network Updates:

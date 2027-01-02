@@ -25,6 +25,10 @@ export class Graphics {
 
     this.lastUpdate = [];
     this.currentRow = 0;
+    this.storedRow = 0;
+    this.priorityRow = -1;
+
+    this.nextRowData = null;
 
     // Will store objects: { char, x, y, width, height }
     this.charLog = [];
@@ -52,9 +56,9 @@ export class Graphics {
   }
 
   getNextRowData() {
-    let tempRow = this.currentRow;
-    let changedRow = this.checkForChangedRows();
-    if (changedRow !== false) this.currentRow = changedRow;
+    /*let changedRow = this.checkForChangedRows();
+    this.storedRow = this.currentRow;
+    if (changedRow !== false) this.currentRow = changedRow;*/
 
     let rowToSend = this.currentRow;
     let data = {
@@ -69,10 +73,21 @@ export class Graphics {
       this.lastUpdate[rowToSend] = this.pixels[rowToSend].slice();
     }
 
-    this.currentRow = tempRow;
+    //if (changedRow == false)
+    this.nextRow();
+    //else this.currentRow = this.storedRow;
+    this.nextRowData = data;
+    //return data;
+  }
 
-    if (changedRow == false) this.nextRow();
-    return data;
+  getRowData(row) {
+    let rowToSend = row;
+    if (this.priorityRow >= 0) rowToSend = this.priorityRow;
+    this.priorityRow = -1;
+    /*let changedRow = this.checkForChangedRows();
+    if (changedRow !== false) rowToSend = changedRow;*/
+    if (this.pixels[rowToSend]) return { row: rowToSend, data: this.pixels[rowToSend] };
+    else return false;
   }
 
   clear() {
@@ -95,6 +110,10 @@ export class Graphics {
     if (this.pixels && this.pixels[y] && this.pixels[y][x] !== undefined) {
       this.pixels[y][x] = active;
     }
+  }
+
+  requestRowPriority(row) {
+    if (this.priorityRow < 0 || (this.priorityRow >= 0 && row < this.priorityRow)) this.priorityRow = row;
   }
 
   // Draws a 1px vertical caret at the current textPos
@@ -206,6 +225,8 @@ export class Graphics {
       }
     }
 
+    this.requestRowPriority(drawY);
+
     this.charLog.push({
       char: rawChar,
       x: drawX,
@@ -231,6 +252,8 @@ export class Graphics {
         this.setPixel(c, r, this.backgroundColor);
       }
     }
+
+    this.requestRowPriority(last.y);
 
     this.textPos.x = last.x;
     this.textPos.y = last.y;

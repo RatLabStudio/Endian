@@ -34,6 +34,16 @@ setInterval(async function () {
   let objKeys = Object.keys(objects);
   for (let i = 0; i < objKeys.length; i++) objects[objKeys[i]].object.update();
 
+  if (ship) {
+    ship.position.z -= 0.005;
+    //ship.rotation.x += 0.005;
+    ship.update();
+  }
+
+  updateRays();
+}, 0);
+
+setInterval(() => {
   // Update all CPUs
   let cpuKeys = Object.keys(Server.cpus);
   for (let i = 0; i < cpuKeys.length; i++) {
@@ -43,12 +53,7 @@ setInterval(async function () {
       Server.cpus[cpuKeys[i]].displayError(e);
     }
   }
-
-  //if (con1) con1.position.z -= 0.005;
-  //con1.update();
-
-  updateRays();
-}, 0);
+}, 100);
 
 /////////////////////////////////////////////
 
